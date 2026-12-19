@@ -1,0 +1,994 @@
+pub mod funcfield
+pub mod funcfield::curves
+#[non_exhaustive] pub enum funcfield::curves::Family
+pub funcfield::curves::Family::ArtinSchreier
+pub funcfield::curves::Family::Cab
+pub funcfield::curves::Family::Elliptic
+pub funcfield::curves::Family::GarciaStichtenothTame
+pub funcfield::curves::Family::GarciaStichtenothWild
+pub funcfield::curves::Family::Hermitian
+pub funcfield::curves::Family::Hyperelliptic
+pub funcfield::curves::Family::KleinQuartic
+pub funcfield::curves::Family::Kummer
+pub funcfield::curves::Family::NormTrace
+pub funcfield::curves::Family::ProjectiveLine
+pub funcfield::curves::Family::Suzuki
+impl core::clone::Clone for funcfield::curves::Family
+pub fn funcfield::curves::Family::clone(&self) -> Self
+impl core::clone::TrivialClone for funcfield::curves::Family
+impl core::cmp::Eq for funcfield::curves::Family
+impl core::cmp::PartialEq for funcfield::curves::Family
+pub fn funcfield::curves::Family::eq(&self, &Self) -> bool
+impl core::fmt::Debug for funcfield::curves::Family
+pub fn funcfield::curves::Family::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for funcfield::curves::Family
+pub fn funcfield::curves::Family::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for funcfield::curves::Family
+impl core::marker::StructuralPartialEq for funcfield::curves::Family
+impl core::marker::Freeze for funcfield::curves::Family
+impl core::marker::Send for funcfield::curves::Family
+impl core::marker::Sync for funcfield::curves::Family
+impl core::marker::Unpin for funcfield::curves::Family
+impl core::marker::UnsafeUnpin for funcfield::curves::Family
+impl core::panic::unwind_safe::RefUnwindSafe for funcfield::curves::Family
+impl core::panic::unwind_safe::UnwindSafe for funcfield::curves::Family
+pub struct funcfield::curves::AdditiveFibres<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::curves::AdditiveFibres<F>
+pub fn funcfield::curves::AdditiveFibres<F>::base_xs(&self) -> &[fgf::field::Elem<F>]
+pub fn funcfield::curves::AdditiveFibres<F>::fibre(&self, usize) -> &[funcfield::place::RationalPlace<F>]
+pub fn funcfield::curves::AdditiveFibres<F>::fibre_above(&self, fgf::field::Elem<F>) -> core::option::Option<&[funcfield::place::RationalPlace<F>]>
+pub fn funcfield::curves::AdditiveFibres<F>::fibre_count(&self) -> usize
+pub fn funcfield::curves::AdditiveFibres<F>::flatten(&self) -> alloc::vec::Vec<funcfield::place::RationalPlace<F>>
+pub fn funcfield::curves::AdditiveFibres<F>::from_field(&funcfield::field::FunctionField<F>, funcfield::params::Limits) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::curves::AdditiveFibres<F>::total_places(&self) -> usize
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::curves::AdditiveFibres<F>
+pub fn funcfield::curves::AdditiveFibres<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::curves::AdditiveFibres<F>
+pub fn funcfield::curves::AdditiveFibres<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::curves::AdditiveFibres<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Freeze, alloc::vec::Vec<alloc::vec::Vec<funcfield::place::RationalPlace<F>>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::curves::AdditiveFibres<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Send, alloc::vec::Vec<alloc::vec::Vec<funcfield::place::RationalPlace<F>>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::curves::AdditiveFibres<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Sync, alloc::vec::Vec<alloc::vec::Vec<funcfield::place::RationalPlace<F>>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::curves::AdditiveFibres<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Unpin, alloc::vec::Vec<alloc::vec::Vec<funcfield::place::RationalPlace<F>>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::curves::AdditiveFibres<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::UnsafeUnpin, alloc::vec::Vec<alloc::vec::Vec<funcfield::place::RationalPlace<F>>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::curves::AdditiveFibres<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<alloc::vec::Vec<funcfield::place::RationalPlace<F>>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::curves::AdditiveFibres<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<alloc::vec::Vec<funcfield::place::RationalPlace<F>>>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::curves::Curve<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::curves::Curve<F>
+pub const fn funcfield::curves::Curve<F>::distinguished_pole(&self) -> core::option::Option<&funcfield::place::RationalPlace<F>>
+pub const fn funcfield::curves::Curve<F>::family(&self) -> funcfield::curves::Family
+pub const fn funcfield::curves::Curve<F>::field(&self) -> &funcfield::field::FunctionField<F>
+pub fn funcfield::curves::Curve<F>::genus(&self) -> usize
+pub fn funcfield::curves::Curve<F>::into_field(self) -> funcfield::field::FunctionField<F>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::curves::Curve<F>
+pub fn funcfield::curves::Curve<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::curves::Curve<F>
+pub fn funcfield::curves::Curve<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::curves::Curve<F> where funcfield::field::FunctionField<F>: core::marker::Freeze, core::option::Option<funcfield::place::RationalPlace<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::curves::Curve<F> where funcfield::field::FunctionField<F>: core::marker::Send, core::option::Option<funcfield::place::RationalPlace<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::curves::Curve<F> where funcfield::field::FunctionField<F>: core::marker::Sync, core::option::Option<funcfield::place::RationalPlace<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::curves::Curve<F> where funcfield::field::FunctionField<F>: core::marker::Unpin, core::option::Option<funcfield::place::RationalPlace<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::curves::Curve<F> where funcfield::field::FunctionField<F>: core::marker::UnsafeUnpin, core::option::Option<funcfield::place::RationalPlace<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::curves::Curve<F> where funcfield::field::FunctionField<F>: core::panic::unwind_safe::RefUnwindSafe, core::option::Option<funcfield::place::RationalPlace<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::curves::Curve<F> where funcfield::field::FunctionField<F>: core::panic::unwind_safe::UnwindSafe, core::option::Option<funcfield::place::RationalPlace<F>>: core::panic::unwind_safe::UnwindSafe
+pub fn funcfield::curves::artin_schreier<F: fgf::field::FieldBuffer>(usize, poly_ring::poly::dense::Polynomial<F>, funcfield::params::Limits) -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub fn funcfield::curves::c_ab<F: fgf::field::FieldBuffer>(poly_ring::poly::bivariate::BivariatePolynomial<F>, usize, usize, funcfield::params::Limits) -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub fn funcfield::curves::elliptic<F: fgf::field::FieldBuffer>(fgf::field::Elem<F>, fgf::field::Elem<F>, fgf::field::Elem<F>, fgf::field::Elem<F>, fgf::field::Elem<F>, funcfield::params::Limits) -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub fn funcfield::curves::garcia_stichtenoth_tame<F: fgf::field::FieldBuffer>(usize, funcfield::params::Limits) -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub fn funcfield::curves::garcia_stichtenoth_wild<F: fgf::field::FieldBuffer>(usize, funcfield::params::Limits) -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub fn funcfield::curves::hermitian<F: fgf::field::FieldBuffer>(funcfield::params::Limits) -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub fn funcfield::curves::hyperelliptic<F: fgf::field::FieldBuffer>(poly_ring::poly::dense::Polynomial<F>, poly_ring::poly::dense::Polynomial<F>, funcfield::params::Limits) -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub fn funcfield::curves::klein_quartic<F: fgf::field::FieldBuffer>(funcfield::params::Limits) -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub fn funcfield::curves::kummer<F: fgf::field::FieldBuffer>(usize, poly_ring::poly::dense::Polynomial<F>, funcfield::params::Limits) -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub fn funcfield::curves::norm_trace<F: fgf::field::FieldBuffer>(usize, funcfield::params::Limits) -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub fn funcfield::curves::projective_line<F: fgf::field::FieldBuffer>() -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub fn funcfield::curves::suzuki<F: fgf::field::FieldBuffer>(funcfield::params::Limits) -> core::result::Result<funcfield::curves::Curve<F>, funcfield::error::Error>
+pub mod funcfield::differential
+pub struct funcfield::differential::Differential<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::differential::Differential<F>
+pub fn funcfield::differential::Differential<F>::add(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::differential::Differential<F>::divisor(&self, funcfield::params::Limits) -> core::result::Result<funcfield::divisor::Divisor<F>, funcfield::error::Error>
+pub fn funcfield::differential::Differential<F>::field(&self) -> funcfield::field::FunctionField<F>
+pub const fn funcfield::differential::Differential<F>::from_function(funcfield::function::Function<F>) -> Self
+pub const fn funcfield::differential::Differential<F>::function(&self) -> &funcfield::function::Function<F>
+pub fn funcfield::differential::Differential<F>::is_zero(&self) -> bool
+pub fn funcfield::differential::Differential<F>::mul_function(&self, &funcfield::function::Function<F>) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::differential::Differential<F>::neg(&self) -> Self
+pub fn funcfield::differential::Differential<F>::residue(&self, &funcfield::place::Place<F>) -> core::result::Result<funcfield::place::Residue<F>, funcfield::error::Error>
+pub fn funcfield::differential::Differential<F>::residue_at_rational(&self, &funcfield::place::RationalPlace<F>) -> core::result::Result<fgf::field::Elem<F>, funcfield::error::Error>
+pub fn funcfield::differential::Differential<F>::residue_trace(&self, &funcfield::place::Place<F>) -> core::result::Result<fgf::field::Elem<F>, funcfield::error::Error>
+pub fn funcfield::differential::Differential<F>::scale(&self, fgf::field::Elem<F>) -> Self
+pub fn funcfield::differential::Differential<F>::sub(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::differential::Differential<F>::valuation(&self, &funcfield::place::Place<F>) -> core::result::Result<funcfield::place::Valuation, funcfield::error::Error>
+pub fn funcfield::differential::Differential<F>::zero(&funcfield::field::FunctionField<F>) -> core::result::Result<Self, funcfield::error::Error>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::differential::Differential<F>
+pub fn funcfield::differential::Differential<F>::clone(&self) -> Self
+impl<F: core::fmt::Debug + fgf::field::FieldBuffer> core::fmt::Debug for funcfield::differential::Differential<F>
+pub fn funcfield::differential::Differential<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::differential::Differential<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::differential::Differential<F>
+pub fn funcfield::differential::Differential<F>::eq(&self, &Self) -> bool
+impl<F> core::marker::Freeze for funcfield::differential::Differential<F> where funcfield::function::Function<F>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::differential::Differential<F> where funcfield::function::Function<F>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::differential::Differential<F> where funcfield::function::Function<F>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::differential::Differential<F> where funcfield::function::Function<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::differential::Differential<F> where funcfield::function::Function<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::differential::Differential<F> where funcfield::function::Function<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::differential::Differential<F> where funcfield::function::Function<F>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::differential::DifferentialSpace<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::differential::DifferentialSpace<F>
+pub fn funcfield::differential::DifferentialSpace<F>::basis(&self) -> &[funcfield::differential::Differential<F>]
+pub fn funcfield::differential::DifferentialSpace<F>::coordinates_of(&self, &funcfield::differential::Differential<F>) -> core::result::Result<core::option::Option<funcfield::space::Coordinates<F>>, funcfield::error::Error>
+pub fn funcfield::differential::DifferentialSpace<F>::dimension(&self) -> usize
+pub const fn funcfield::differential::DifferentialSpace<F>::divisor(&self) -> &funcfield::divisor::Divisor<F>
+pub fn funcfield::differential::DifferentialSpace<F>::field(&self) -> &funcfield::field::FunctionField<F>
+pub fn funcfield::differential::DifferentialSpace<F>::reconstruct(&self, &funcfield::space::Coordinates<F>) -> core::result::Result<funcfield::differential::Differential<F>, funcfield::error::Error>
+pub const fn funcfield::differential::DifferentialSpace<F>::riemann_roch_space(&self) -> &funcfield::space::RiemannRochSpace<F>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::differential::DifferentialSpace<F>
+pub fn funcfield::differential::DifferentialSpace<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::differential::DifferentialSpace<F>
+pub fn funcfield::differential::DifferentialSpace<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::differential::DifferentialSpace<F> where funcfield::divisor::Divisor<F>: core::marker::Freeze, funcfield::space::RiemannRochSpace<F>: core::marker::Freeze, alloc::vec::Vec<funcfield::differential::Differential<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::differential::DifferentialSpace<F> where funcfield::divisor::Divisor<F>: core::marker::Send, funcfield::space::RiemannRochSpace<F>: core::marker::Send, alloc::vec::Vec<funcfield::differential::Differential<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::differential::DifferentialSpace<F> where funcfield::divisor::Divisor<F>: core::marker::Sync, funcfield::space::RiemannRochSpace<F>: core::marker::Sync, alloc::vec::Vec<funcfield::differential::Differential<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::differential::DifferentialSpace<F> where funcfield::divisor::Divisor<F>: core::marker::Unpin, funcfield::space::RiemannRochSpace<F>: core::marker::Unpin, alloc::vec::Vec<funcfield::differential::Differential<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::differential::DifferentialSpace<F> where funcfield::divisor::Divisor<F>: core::marker::UnsafeUnpin, funcfield::space::RiemannRochSpace<F>: core::marker::UnsafeUnpin, alloc::vec::Vec<funcfield::differential::Differential<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::differential::DifferentialSpace<F> where funcfield::divisor::Divisor<F>: core::panic::unwind_safe::RefUnwindSafe, funcfield::space::RiemannRochSpace<F>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<funcfield::differential::Differential<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::differential::DifferentialSpace<F> where funcfield::divisor::Divisor<F>: core::panic::unwind_safe::UnwindSafe, funcfield::space::RiemannRochSpace<F>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<funcfield::differential::Differential<F>>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::differential::SimplePoleDifferential<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::differential::SimplePoleDifferential<F>
+pub const fn funcfield::differential::SimplePoleDifferential<F>::differential(&self) -> &funcfield::differential::Differential<F>
+pub const fn funcfield::differential::SimplePoleDifferential<F>::divisor(&self) -> &funcfield::divisor::Divisor<F>
+pub fn funcfield::differential::SimplePoleDifferential<F>::from_rational_places(&funcfield::field::FunctionField<F>, alloc::vec::Vec<funcfield::place::RationalPlace<F>>, funcfield::params::Limits) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::differential::SimplePoleDifferential<F>::new(funcfield::differential::Differential<F>, alloc::vec::Vec<funcfield::place::RationalPlace<F>>, funcfield::params::Limits) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::differential::SimplePoleDifferential<F>::places(&self) -> &[funcfield::place::RationalPlace<F>]
+pub fn funcfield::differential::SimplePoleDifferential<F>::residues(&self) -> &[fgf::field::Elem<F>]
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::differential::SimplePoleDifferential<F>
+pub fn funcfield::differential::SimplePoleDifferential<F>::clone(&self) -> Self
+impl<F: core::fmt::Debug + fgf::field::FieldBuffer> core::fmt::Debug for funcfield::differential::SimplePoleDifferential<F>
+pub fn funcfield::differential::SimplePoleDifferential<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::differential::SimplePoleDifferential<F> where funcfield::differential::Differential<F>: core::marker::Freeze, funcfield::divisor::Divisor<F>: core::marker::Freeze, alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::marker::Freeze, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::differential::SimplePoleDifferential<F> where funcfield::differential::Differential<F>: core::marker::Send, funcfield::divisor::Divisor<F>: core::marker::Send, alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::marker::Send, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::differential::SimplePoleDifferential<F> where funcfield::differential::Differential<F>: core::marker::Sync, funcfield::divisor::Divisor<F>: core::marker::Sync, alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::marker::Sync, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::differential::SimplePoleDifferential<F> where funcfield::differential::Differential<F>: core::marker::Unpin, funcfield::divisor::Divisor<F>: core::marker::Unpin, alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::marker::Unpin, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::differential::SimplePoleDifferential<F> where funcfield::differential::Differential<F>: core::marker::UnsafeUnpin, funcfield::divisor::Divisor<F>: core::marker::UnsafeUnpin, alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::marker::UnsafeUnpin, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::differential::SimplePoleDifferential<F> where funcfield::differential::Differential<F>: core::panic::unwind_safe::RefUnwindSafe, funcfield::divisor::Divisor<F>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::differential::SimplePoleDifferential<F> where funcfield::differential::Differential<F>: core::panic::unwind_safe::UnwindSafe, funcfield::divisor::Divisor<F>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::UnwindSafe
+pub mod funcfield::divisor
+pub struct funcfield::divisor::Divisor<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::divisor::Divisor<F>
+pub fn funcfield::divisor::Divisor<F>::add(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::divisor::Divisor<F>::coefficient(&self, &funcfield::place::Place<F>) -> i64
+pub fn funcfield::divisor::Divisor<F>::degree(&self) -> core::result::Result<i64, funcfield::error::Error>
+pub fn funcfield::divisor::Divisor<F>::from_place(funcfield::place::Place<F>, i64) -> Self
+pub fn funcfield::divisor::Divisor<F>::from_terms(&funcfield::field::FunctionField<F>, impl core::iter::traits::collect::IntoIterator<Item = (funcfield::place::Place<F>, i64)>) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::divisor::Divisor<F>::is_effective(&self) -> bool
+pub fn funcfield::divisor::Divisor<F>::is_zero(&self) -> bool
+pub fn funcfield::divisor::Divisor<F>::max(&self, &Self) -> Self
+pub fn funcfield::divisor::Divisor<F>::min(&self, &Self) -> Self
+pub fn funcfield::divisor::Divisor<F>::neg(&self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::divisor::Divisor<F>::negative_part(&self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::divisor::Divisor<F>::owns_place(&self, &funcfield::place::Place<F>) -> bool
+pub fn funcfield::divisor::Divisor<F>::positive_part(&self) -> Self
+pub fn funcfield::divisor::Divisor<F>::same_field(&self, &Self) -> bool
+pub fn funcfield::divisor::Divisor<F>::scale(&self, i64) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::divisor::Divisor<F>::sub(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::divisor::Divisor<F>::support(&self) -> impl core::iter::traits::iterator::Iterator<Item = &funcfield::place::Place<F>>
+pub fn funcfield::divisor::Divisor<F>::support_len(&self) -> usize
+pub fn funcfield::divisor::Divisor<F>::terms(&self) -> &[(funcfield::place::Place<F>, i64)]
+pub fn funcfield::divisor::Divisor<F>::zero(&funcfield::field::FunctionField<F>) -> Self
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::divisor::Divisor<F>
+pub fn funcfield::divisor::Divisor<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::divisor::Divisor<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::divisor::Divisor<F>
+pub fn funcfield::divisor::Divisor<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::divisor::Divisor<F>
+pub fn funcfield::divisor::Divisor<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::divisor::Divisor<F> where alloc::vec::Vec<(funcfield::place::Place<F>, i64)>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::divisor::Divisor<F> where alloc::vec::Vec<(funcfield::place::Place<F>, i64)>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::divisor::Divisor<F> where alloc::vec::Vec<(funcfield::place::Place<F>, i64)>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::divisor::Divisor<F> where alloc::vec::Vec<(funcfield::place::Place<F>, i64)>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::divisor::Divisor<F> where alloc::vec::Vec<(funcfield::place::Place<F>, i64)>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::divisor::Divisor<F> where alloc::vec::Vec<(funcfield::place::Place<F>, i64)>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::divisor::Divisor<F> where alloc::vec::Vec<(funcfield::place::Place<F>, i64)>: core::panic::unwind_safe::UnwindSafe
+pub mod funcfield::error
+#[non_exhaustive] pub enum funcfield::error::Error
+pub funcfield::error::Error::ConstantFieldExtension
+pub funcfield::error::Error::ConstantFieldExtension::degree: usize
+pub funcfield::error::Error::DivisionByZero
+pub funcfield::error::Error::GeometryOverflow
+pub funcfield::error::Error::GeometryOverflow::resource: &'static str
+pub funcfield::error::Error::Inseparable
+pub funcfield::error::Error::InvalidCurveParameters
+pub funcfield::error::Error::InvalidCurveParameters::reason: &'static str
+pub funcfield::error::Error::InvalidPolynomial
+pub funcfield::error::Error::InvalidPolynomial::reason: &'static str
+pub funcfield::error::Error::InvalidTower
+pub funcfield::error::Error::InvalidTower::level: usize
+pub funcfield::error::Error::InvalidTower::reason: &'static str
+pub funcfield::error::Error::Reducible
+pub funcfield::error::Error::ReserveFailed
+pub funcfield::error::Error::ReserveFailed::bytes: usize
+pub funcfield::error::Error::ResourceLimit
+pub funcfield::error::Error::ResourceLimit::limit: usize
+pub funcfield::error::Error::ResourceLimit::required: usize
+pub funcfield::error::Error::ResourceLimit::resource: &'static str
+pub funcfield::error::Error::SingularModel
+pub funcfield::error::Error::SingularModel::reason: &'static str
+pub funcfield::error::Error::UnsupportedField
+pub funcfield::error::Error::UnsupportedField::family: &'static str
+pub funcfield::error::Error::UnsupportedField::reason: &'static str
+pub funcfield::error::Error::ZeroPrincipalDivisor
+impl core::clone::Clone for funcfield::error::Error
+pub fn funcfield::error::Error::clone(&self) -> Self
+impl core::cmp::Eq for funcfield::error::Error
+pub fn funcfield::error::Error::assert_fields_are_eq(&self)
+impl core::cmp::PartialEq for funcfield::error::Error
+pub fn funcfield::error::Error::eq(&self, &Self) -> bool
+impl core::convert::From<gfm::error::CapacityError> for funcfield::error::Error
+pub fn funcfield::error::Error::from(gfm::error::CapacityError) -> Self
+impl core::convert::From<order_domain::error::Error> for funcfield::error::Error
+pub fn funcfield::error::Error::from(order_domain::error::Error) -> Self
+impl core::convert::From<poly_ring::error::AllocationError> for funcfield::error::Error
+pub fn funcfield::error::Error::from(poly_ring::error::AllocationError) -> Self
+impl core::convert::From<polymat::matrix::MatrixError> for funcfield::error::Error
+pub fn funcfield::error::Error::from(polymat::matrix::MatrixError) -> Self
+impl core::error::Error for funcfield::error::Error
+impl core::fmt::Debug for funcfield::error::Error
+pub fn funcfield::error::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for funcfield::error::Error
+pub fn funcfield::error::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for funcfield::error::Error
+impl core::marker::Freeze for funcfield::error::Error
+impl core::marker::Send for funcfield::error::Error
+impl core::marker::Sync for funcfield::error::Error
+impl core::marker::Unpin for funcfield::error::Error
+impl core::marker::UnsafeUnpin for funcfield::error::Error
+impl core::panic::unwind_safe::RefUnwindSafe for funcfield::error::Error
+impl core::panic::unwind_safe::UnwindSafe for funcfield::error::Error
+pub mod funcfield::field
+pub struct funcfield::field::FunctionField<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::field::FunctionField<F>
+pub fn funcfield::field::FunctionField<F>::as_rational(&self) -> core::option::Option<funcfield::field::RationalField<F>>
+pub fn funcfield::field::FunctionField<F>::as_simple(&self) -> core::option::Option<funcfield::field::SimpleExtension<F>>
+pub fn funcfield::field::FunctionField<F>::as_tower(&self) -> core::option::Option<funcfield::field::RecursiveTower<F>>
+pub fn funcfield::field::FunctionField<F>::canonical_divisor(&self) -> core::result::Result<funcfield::divisor::Divisor<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::canonical_parameter(&self, &funcfield::place::RationalPlace<F>) -> core::result::Result<funcfield::place::LocalParameter<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::constant(&self, fgf::field::Elem<F>) -> core::result::Result<funcfield::function::Function<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::custom_parameter(&self, &funcfield::place::RationalPlace<F>, &funcfield::function::Function<F>) -> core::result::Result<funcfield::place::LocalParameter<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::differential(&self, funcfield::function::Function<F>) -> funcfield::differential::Differential<F>
+pub fn funcfield::field::FunctionField<F>::differential_space(&self, &funcfield::divisor::Divisor<F>, funcfield::params::Limits) -> core::result::Result<funcfield::differential::DifferentialSpace<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::extension_degree(&self) -> usize
+pub fn funcfield::field::FunctionField<F>::from_rational_function(&self, funcfield::function::RationalFunction<F>) -> core::result::Result<funcfield::function::Function<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::genus(&self) -> usize
+pub fn funcfield::field::FunctionField<F>::infinite_places(&self) -> &[funcfield::place::Place<F>]
+pub fn funcfield::field::FunctionField<F>::is_rational(&self) -> bool
+pub fn funcfield::field::FunctionField<F>::one(&self) -> core::result::Result<funcfield::function::Function<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::one_point_basis(&self, funcfield::place::RationalPlace<F>, usize, funcfield::params::Limits) -> core::result::Result<funcfield::space::OnePointBasis<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::owns_divisor(&self, &funcfield::divisor::Divisor<F>) -> bool
+pub fn funcfield::field::FunctionField<F>::owns_function(&self, &funcfield::function::Function<F>) -> bool
+pub fn funcfield::field::FunctionField<F>::owns_place(&self, &funcfield::place::Place<F>) -> bool
+pub fn funcfield::field::FunctionField<F>::places_above_x(&self, fgf::field::Elem<F>) -> core::result::Result<alloc::vec::Vec<funcfield::place::Place<F>>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::places_of_degree(&self, usize, funcfield::params::Limits) -> core::result::Result<alloc::vec::Vec<funcfield::place::Place<F>>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::places_over(&self, &poly_ring::poly::dense::Polynomial<F>, funcfield::params::Limits) -> core::result::Result<alloc::vec::Vec<funcfield::place::Place<F>>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::rational_places(&self, funcfield::params::Limits) -> core::result::Result<alloc::vec::Vec<funcfield::place::RationalPlace<F>>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::riemann_roch_space(&self, &funcfield::divisor::Divisor<F>, funcfield::params::Limits) -> core::result::Result<funcfield::space::RiemannRochSpace<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::same_field(&self, &Self) -> bool
+pub fn funcfield::field::FunctionField<F>::uniformizer(&self, &funcfield::place::Place<F>) -> core::result::Result<funcfield::function::Function<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::x(&self) -> core::result::Result<funcfield::function::Function<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::zero(&self) -> core::result::Result<funcfield::function::Function<F>, funcfield::error::Error>
+pub fn funcfield::field::FunctionField<F>::zero_divisor(&self) -> funcfield::divisor::Divisor<F>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::field::FunctionField<F>
+pub fn funcfield::field::FunctionField<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::field::FunctionField<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::field::FunctionField<F>
+pub fn funcfield::field::FunctionField<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::convert::From<funcfield::field::RationalField<F>> for funcfield::field::FunctionField<F>
+pub fn funcfield::field::FunctionField<F>::from(funcfield::field::RationalField<F>) -> Self
+impl<F: fgf::field::FieldBuffer> core::convert::From<funcfield::field::RecursiveTower<F>> for funcfield::field::FunctionField<F>
+pub fn funcfield::field::FunctionField<F>::from(funcfield::field::RecursiveTower<F>) -> Self
+impl<F: fgf::field::FieldBuffer> core::convert::From<funcfield::field::SimpleExtension<F>> for funcfield::field::FunctionField<F>
+pub fn funcfield::field::FunctionField<F>::from(funcfield::field::SimpleExtension<F>) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::field::FunctionField<F>
+pub fn funcfield::field::FunctionField<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::field::FunctionField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::field::FunctionField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::field::FunctionField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::field::FunctionField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::field::FunctionField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::field::FunctionField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::field::FunctionField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::field::RationalField<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::field::RationalField<F>
+pub fn funcfield::field::RationalField<F>::as_function_field(&self) -> funcfield::field::FunctionField<F>
+pub fn funcfield::field::RationalField<F>::finite_place(&self, fgf::field::Elem<F>) -> core::result::Result<funcfield::place::RationalPlace<F>, funcfield::error::Error>
+pub fn funcfield::field::RationalField<F>::function(&self, funcfield::function::RationalFunction<F>) -> funcfield::function::Function<F>
+pub fn funcfield::field::RationalField<F>::infinite_place(&self) -> funcfield::place::RationalPlace<F>
+pub fn funcfield::field::RationalField<F>::new() -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::field::RationalField<F>::place_over(&self, &poly_ring::poly::dense::Polynomial<F>) -> core::result::Result<funcfield::place::Place<F>, funcfield::error::Error>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::field::RationalField<F>
+pub fn funcfield::field::RationalField<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::field::RationalField<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::field::RationalField<F>
+pub fn funcfield::field::RationalField<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::convert::From<funcfield::field::RationalField<F>> for funcfield::field::FunctionField<F>
+pub fn funcfield::field::FunctionField<F>::from(funcfield::field::RationalField<F>) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::field::RationalField<F>
+pub fn funcfield::field::RationalField<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::field::RationalField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::field::RationalField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::field::RationalField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::field::RationalField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::field::RationalField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::field::RationalField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::field::RationalField<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::field::RecursiveTower<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::field::RecursiveTower<F>
+pub fn funcfield::field::RecursiveTower<F>::as_function_field(&self) -> funcfield::field::FunctionField<F>
+pub fn funcfield::field::RecursiveTower<F>::from_element(&self, funcfield::function::TowerElement<F>) -> core::result::Result<funcfield::function::Function<F>, funcfield::error::Error>
+pub fn funcfield::field::RecursiveTower<F>::generator(&self, usize) -> core::result::Result<funcfield::function::Function<F>, funcfield::error::Error>
+pub fn funcfield::field::RecursiveTower<F>::genus(&self) -> usize
+pub fn funcfield::field::RecursiveTower<F>::genus_at_level(&self, usize) -> usize
+pub fn funcfield::field::RecursiveTower<F>::height(&self) -> usize
+pub fn funcfield::field::RecursiveTower<F>::level_field(&self, usize) -> funcfield::field::FunctionField<F>
+pub fn funcfield::field::RecursiveTower<F>::new(alloc::vec::Vec<funcfield::field::TowerStep<F>>, funcfield::params::Limits) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::field::RecursiveTower<F>::pullback_divisor(&self, usize, &funcfield::divisor::Divisor<F>, funcfield::params::Limits) -> core::result::Result<funcfield::divisor::Divisor<F>, funcfield::error::Error>
+pub fn funcfield::field::RecursiveTower<F>::pushforward_divisor(&self, usize, &funcfield::divisor::Divisor<F>, funcfield::params::Limits) -> core::result::Result<funcfield::divisor::Divisor<F>, funcfield::error::Error>
+pub fn funcfield::field::RecursiveTower<F>::step_degrees(&self) -> alloc::vec::Vec<usize>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::field::RecursiveTower<F>
+pub fn funcfield::field::RecursiveTower<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::field::RecursiveTower<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::field::RecursiveTower<F>
+pub fn funcfield::field::RecursiveTower<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::convert::From<funcfield::field::RecursiveTower<F>> for funcfield::field::FunctionField<F>
+pub fn funcfield::field::FunctionField<F>::from(funcfield::field::RecursiveTower<F>) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::field::RecursiveTower<F>
+pub fn funcfield::field::RecursiveTower<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::field::RecursiveTower<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::field::RecursiveTower<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::field::RecursiveTower<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::field::RecursiveTower<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::field::RecursiveTower<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::field::RecursiveTower<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::field::RecursiveTower<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::field::SimpleExtension<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::field::SimpleExtension<F>
+pub fn funcfield::field::SimpleExtension<F>::as_function_field(&self) -> funcfield::field::FunctionField<F>
+pub fn funcfield::field::SimpleExtension<F>::degree(&self) -> usize
+pub fn funcfield::field::SimpleExtension<F>::equation(&self) -> &poly_ring::poly::bivariate::BivariatePolynomial<F>
+pub fn funcfield::field::SimpleExtension<F>::from_element(&self, funcfield::function::SimpleElement<F>) -> core::result::Result<funcfield::function::Function<F>, funcfield::error::Error>
+pub fn funcfield::field::SimpleExtension<F>::genus(&self) -> usize
+pub fn funcfield::field::SimpleExtension<F>::new(poly_ring::poly::bivariate::BivariatePolynomial<F>, funcfield::params::Limits) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::field::SimpleExtension<F>::y(&self) -> core::result::Result<funcfield::function::Function<F>, funcfield::error::Error>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::field::SimpleExtension<F>
+pub fn funcfield::field::SimpleExtension<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::field::SimpleExtension<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::field::SimpleExtension<F>
+pub fn funcfield::field::SimpleExtension<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::convert::From<funcfield::field::SimpleExtension<F>> for funcfield::field::FunctionField<F>
+pub fn funcfield::field::FunctionField<F>::from(funcfield::field::SimpleExtension<F>) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::field::SimpleExtension<F>
+pub fn funcfield::field::SimpleExtension<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::field::SimpleExtension<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::field::SimpleExtension<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::field::SimpleExtension<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::field::SimpleExtension<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::field::SimpleExtension<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::field::SimpleExtension<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::field::SimpleExtension<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::field::TowerStep<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::field::TowerStep<F>
+pub fn funcfield::field::TowerStep<F>::artin_schreier(usize, poly_ring::poly::dense::Polynomial<F>, poly_ring::poly::dense::Polynomial<F>) -> core::result::Result<Self, funcfield::error::Error>
+pub const fn funcfield::field::TowerStep<F>::degree(&self) -> usize
+pub fn funcfield::field::TowerStep<F>::from_bivariate(poly_ring::poly::bivariate::BivariatePolynomial<F>) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::field::TowerStep<F>::from_relative_polynomial(alloc::vec::Vec<funcfield::function::TowerElement<F>>) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::field::TowerStep<F>::kummer(usize, poly_ring::poly::dense::Polynomial<F>, poly_ring::poly::dense::Polynomial<F>) -> core::result::Result<Self, funcfield::error::Error>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::field::TowerStep<F>
+pub fn funcfield::field::TowerStep<F>::clone(&self) -> Self
+impl<F: core::fmt::Debug + fgf::field::FieldBuffer> core::fmt::Debug for funcfield::field::TowerStep<F>
+pub fn funcfield::field::TowerStep<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::field::TowerStep<F> where TowerStepSpec<F>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::field::TowerStep<F> where TowerStepSpec<F>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::field::TowerStep<F> where TowerStepSpec<F>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::field::TowerStep<F> where TowerStepSpec<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::field::TowerStep<F> where TowerStepSpec<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::field::TowerStep<F> where TowerStepSpec<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::field::TowerStep<F> where TowerStepSpec<F>: core::panic::unwind_safe::UnwindSafe
+pub mod funcfield::function
+pub struct funcfield::function::Function<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::function::Function<F>
+pub fn funcfield::function::Function<F>::add(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::as_constant(&self) -> core::option::Option<fgf::field::Elem<F>>
+pub fn funcfield::function::Function<F>::as_rational(&self) -> core::option::Option<&funcfield::function::RationalFunction<F>>
+pub fn funcfield::function::Function<F>::as_simple(&self) -> core::option::Option<&funcfield::function::SimpleElement<F>>
+pub fn funcfield::function::Function<F>::as_tower(&self) -> core::option::Option<&funcfield::function::TowerElement<F>>
+pub fn funcfield::function::Function<F>::div(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::evaluate(&self, &funcfield::place::Place<F>) -> core::result::Result<funcfield::place::PlaceValue<funcfield::place::Residue<F>>, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::evaluate_rational(&self, &funcfield::place::RationalPlace<F>) -> core::result::Result<funcfield::place::PlaceValue<fgf::field::Elem<F>>, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::expand(&self, &funcfield::place::LocalParameter<F>, i64) -> core::result::Result<funcfield::place::LaurentJet<F>, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::expand_into(&self, &funcfield::place::LocalParameter<F>, i64, &mut funcfield::place::ExpansionWorkspace<F>, &mut funcfield::place::LaurentJet<F>) -> core::result::Result<(), funcfield::error::Error>
+pub fn funcfield::function::Function<F>::expand_window_into(&self, &funcfield::place::LocalParameter<F>, i64, i64, &mut funcfield::place::ExpansionWorkspace<F>, &mut [fgf::field::Elem<F>]) -> core::result::Result<(), funcfield::error::Error>
+pub fn funcfield::function::Function<F>::field(&self) -> funcfield::field::FunctionField<F>
+pub fn funcfield::function::Function<F>::inv(&self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::is_integral(&self) -> core::result::Result<bool, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::is_integral_at(&self, &funcfield::place::Place<F>) -> core::result::Result<bool, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::is_one(&self) -> bool
+pub fn funcfield::function::Function<F>::is_zero(&self) -> bool
+pub fn funcfield::function::Function<F>::mul(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::neg(&self) -> Self
+pub fn funcfield::function::Function<F>::pow(&self, i64) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::principal_divisor(&self, funcfield::params::Limits) -> core::result::Result<funcfield::divisor::Divisor<F>, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::same_field(&self, &Self) -> bool
+pub fn funcfield::function::Function<F>::scale(&self, fgf::field::Elem<F>) -> Self
+pub fn funcfield::function::Function<F>::sub(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::Function<F>::valuation(&self, &funcfield::place::Place<F>) -> core::result::Result<funcfield::place::Valuation, funcfield::error::Error>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::function::Function<F>
+pub fn funcfield::function::Function<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::function::Function<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::function::Function<F>
+pub fn funcfield::function::Function<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::function::Function<F>
+pub fn funcfield::function::Function<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::function::Function<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Freeze, FunctionVal<F>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::function::Function<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Send, FunctionVal<F>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::function::Function<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Sync, FunctionVal<F>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::function::Function<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::Unpin, FunctionVal<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::function::Function<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::marker::UnsafeUnpin, FunctionVal<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::function::Function<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::panic::unwind_safe::RefUnwindSafe, FunctionVal<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::function::Function<F> where alloc::rcs::arc::Arc<FieldInner<F>>: core::panic::unwind_safe::UnwindSafe, FunctionVal<F>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::function::RationalFunction<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::function::RationalFunction<F>
+pub fn funcfield::function::RationalFunction<F>::add(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::RationalFunction<F>::as_constant(&self) -> core::option::Option<fgf::field::Elem<F>>
+pub fn funcfield::function::RationalFunction<F>::constant(fgf::field::Elem<F>) -> core::result::Result<Self, funcfield::error::Error>
+pub const fn funcfield::function::RationalFunction<F>::denominator(&self) -> &poly_ring::poly::dense::Polynomial<F>
+pub fn funcfield::function::RationalFunction<F>::div(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::RationalFunction<F>::evaluate(&self, fgf::field::Elem<F>) -> core::option::Option<fgf::field::Elem<F>>
+pub fn funcfield::function::RationalFunction<F>::formal_derivative(&self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::RationalFunction<F>::from_polynomial(poly_ring::poly::dense::Polynomial<F>) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::RationalFunction<F>::infinity_valuation(&self) -> core::option::Option<i64>
+pub fn funcfield::function::RationalFunction<F>::inv(&self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::RationalFunction<F>::is_one(&self) -> bool
+pub fn funcfield::function::RationalFunction<F>::is_polynomial(&self) -> bool
+pub fn funcfield::function::RationalFunction<F>::is_zero(&self) -> bool
+pub fn funcfield::function::RationalFunction<F>::mul(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::RationalFunction<F>::neg(&self) -> Self
+pub fn funcfield::function::RationalFunction<F>::new(poly_ring::poly::dense::Polynomial<F>, poly_ring::poly::dense::Polynomial<F>) -> core::result::Result<Self, funcfield::error::Error>
+pub const fn funcfield::function::RationalFunction<F>::numerator(&self) -> &poly_ring::poly::dense::Polynomial<F>
+pub fn funcfield::function::RationalFunction<F>::one() -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::RationalFunction<F>::pow(&self, i64) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::RationalFunction<F>::prime_valuation(&self, &poly_ring::poly::dense::Polynomial<F>) -> core::result::Result<core::option::Option<i64>, funcfield::error::Error>
+pub fn funcfield::function::RationalFunction<F>::scale(&self, fgf::field::Elem<F>) -> Self
+pub fn funcfield::function::RationalFunction<F>::sub(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::RationalFunction<F>::variable() -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::RationalFunction<F>::zero() -> core::result::Result<Self, funcfield::error::Error>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::function::RationalFunction<F>
+pub fn funcfield::function::RationalFunction<F>::clone(&self) -> Self
+impl<F: core::fmt::Debug + fgf::field::FieldBuffer> core::fmt::Debug for funcfield::function::RationalFunction<F>
+pub fn funcfield::function::RationalFunction<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::function::RationalFunction<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::function::RationalFunction<F>
+pub fn funcfield::function::RationalFunction<F>::eq(&self, &Self) -> bool
+impl<F> core::marker::Freeze for funcfield::function::RationalFunction<F> where poly_ring::poly::dense::Polynomial<F>: core::marker::Freeze + core::marker::Freeze
+impl<F> core::marker::Send for funcfield::function::RationalFunction<F> where poly_ring::poly::dense::Polynomial<F>: core::marker::Send + core::marker::Send
+impl<F> core::marker::Sync for funcfield::function::RationalFunction<F> where poly_ring::poly::dense::Polynomial<F>: core::marker::Sync + core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::function::RationalFunction<F> where poly_ring::poly::dense::Polynomial<F>: core::marker::Unpin + core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::function::RationalFunction<F> where poly_ring::poly::dense::Polynomial<F>: core::marker::UnsafeUnpin + core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::function::RationalFunction<F> where poly_ring::poly::dense::Polynomial<F>: core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::function::RationalFunction<F> where poly_ring::poly::dense::Polynomial<F>: core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::function::SimpleElement<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::function::SimpleElement<F>
+pub fn funcfield::function::SimpleElement<F>::as_constant(&self) -> core::option::Option<fgf::field::Elem<F>>
+pub fn funcfield::function::SimpleElement<F>::as_rational(&self) -> core::option::Option<&funcfield::function::RationalFunction<F>>
+pub fn funcfield::function::SimpleElement<F>::coefficient(&self, usize) -> &funcfield::function::RationalFunction<F>
+pub fn funcfield::function::SimpleElement<F>::coefficients(&self) -> &[funcfield::function::RationalFunction<F>]
+pub fn funcfield::function::SimpleElement<F>::degree(&self) -> usize
+pub fn funcfield::function::SimpleElement<F>::from_coefficients(alloc::vec::Vec<funcfield::function::RationalFunction<F>>) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::SimpleElement<F>::is_one(&self) -> bool
+pub fn funcfield::function::SimpleElement<F>::is_zero(&self) -> bool
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::function::SimpleElement<F>
+pub fn funcfield::function::SimpleElement<F>::clone(&self) -> Self
+impl<F: core::fmt::Debug + fgf::field::FieldBuffer> core::fmt::Debug for funcfield::function::SimpleElement<F>
+pub fn funcfield::function::SimpleElement<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::function::SimpleElement<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::function::SimpleElement<F>
+pub fn funcfield::function::SimpleElement<F>::eq(&self, &Self) -> bool
+impl<F> core::marker::Freeze for funcfield::function::SimpleElement<F> where alloc::vec::Vec<funcfield::function::RationalFunction<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::function::SimpleElement<F> where alloc::vec::Vec<funcfield::function::RationalFunction<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::function::SimpleElement<F> where alloc::vec::Vec<funcfield::function::RationalFunction<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::function::SimpleElement<F> where alloc::vec::Vec<funcfield::function::RationalFunction<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::function::SimpleElement<F> where alloc::vec::Vec<funcfield::function::RationalFunction<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::function::SimpleElement<F> where alloc::vec::Vec<funcfield::function::RationalFunction<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::function::SimpleElement<F> where alloc::vec::Vec<funcfield::function::RationalFunction<F>>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::function::TowerElement<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::function::TowerElement<F>
+pub fn funcfield::function::TowerElement<F>::as_constant(&self) -> core::option::Option<fgf::field::Elem<F>>
+pub fn funcfield::function::TowerElement<F>::as_rational(&self) -> core::option::Option<&funcfield::function::RationalFunction<F>>
+pub fn funcfield::function::TowerElement<F>::constant(usize, fgf::field::Elem<F>) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::TowerElement<F>::from_rational(usize, funcfield::function::RationalFunction<F>) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::TowerElement<F>::from_terms(usize, impl core::iter::traits::collect::IntoIterator<Item = (alloc::vec::Vec<usize>, funcfield::function::RationalFunction<F>)>) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::TowerElement<F>::generator(usize, usize) -> core::result::Result<Self, funcfield::error::Error>
+pub const fn funcfield::function::TowerElement<F>::height(&self) -> usize
+pub fn funcfield::function::TowerElement<F>::is_one(&self) -> bool
+pub fn funcfield::function::TowerElement<F>::is_zero(&self) -> bool
+pub fn funcfield::function::TowerElement<F>::one(usize) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::function::TowerElement<F>::terms(&self) -> &[(alloc::vec::Vec<usize>, funcfield::function::RationalFunction<F>)]
+pub const fn funcfield::function::TowerElement<F>::zero(usize) -> Self
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::function::TowerElement<F>
+pub fn funcfield::function::TowerElement<F>::clone(&self) -> Self
+impl<F: core::fmt::Debug + fgf::field::FieldBuffer> core::fmt::Debug for funcfield::function::TowerElement<F>
+pub fn funcfield::function::TowerElement<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::function::TowerElement<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::function::TowerElement<F>
+pub fn funcfield::function::TowerElement<F>::eq(&self, &Self) -> bool
+impl<F> core::marker::Freeze for funcfield::function::TowerElement<F> where alloc::vec::Vec<(alloc::vec::Vec<usize>, funcfield::function::RationalFunction<F>)>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::function::TowerElement<F> where alloc::vec::Vec<(alloc::vec::Vec<usize>, funcfield::function::RationalFunction<F>)>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::function::TowerElement<F> where alloc::vec::Vec<(alloc::vec::Vec<usize>, funcfield::function::RationalFunction<F>)>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::function::TowerElement<F> where alloc::vec::Vec<(alloc::vec::Vec<usize>, funcfield::function::RationalFunction<F>)>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::function::TowerElement<F> where alloc::vec::Vec<(alloc::vec::Vec<usize>, funcfield::function::RationalFunction<F>)>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::function::TowerElement<F> where alloc::vec::Vec<(alloc::vec::Vec<usize>, funcfield::function::RationalFunction<F>)>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::function::TowerElement<F> where alloc::vec::Vec<(alloc::vec::Vec<usize>, funcfield::function::RationalFunction<F>)>: core::panic::unwind_safe::UnwindSafe
+pub mod funcfield::params
+pub struct funcfield::params::Limits
+impl funcfield::params::Limits
+pub const fn funcfield::params::Limits::max_candidate_dimension(&self) -> usize
+pub const fn funcfield::params::Limits::max_coefficient_degree(&self) -> usize
+pub const fn funcfield::params::Limits::max_divisor_degree(&self) -> usize
+pub const fn funcfield::params::Limits::max_extension_degree(&self) -> usize
+pub const fn funcfield::params::Limits::max_genus(&self) -> usize
+pub const fn funcfield::params::Limits::max_place_degree(&self) -> usize
+pub const fn funcfield::params::Limits::max_places(&self) -> usize
+pub const fn funcfield::params::Limits::max_precision(&self) -> usize
+pub const fn funcfield::params::Limits::max_relative_degree(&self) -> usize
+pub const fn funcfield::params::Limits::max_tower_height(&self) -> usize
+pub const fn funcfield::params::Limits::max_workspace_bytes(&self) -> usize
+pub const fn funcfield::params::Limits::new() -> Self
+pub const fn funcfield::params::Limits::with_max_candidate_dimension(self, usize) -> Self
+pub const fn funcfield::params::Limits::with_max_coefficient_degree(self, usize) -> Self
+pub const fn funcfield::params::Limits::with_max_divisor_degree(self, usize) -> Self
+pub const fn funcfield::params::Limits::with_max_extension_degree(self, usize) -> Self
+pub const fn funcfield::params::Limits::with_max_genus(self, usize) -> Self
+pub const fn funcfield::params::Limits::with_max_place_degree(self, usize) -> Self
+pub const fn funcfield::params::Limits::with_max_places(self, usize) -> Self
+pub const fn funcfield::params::Limits::with_max_precision(self, usize) -> Self
+pub const fn funcfield::params::Limits::with_max_relative_degree(self, usize) -> Self
+pub const fn funcfield::params::Limits::with_max_tower_height(self, usize) -> Self
+pub const fn funcfield::params::Limits::with_max_workspace_bytes(self, usize) -> Self
+impl core::clone::Clone for funcfield::params::Limits
+pub fn funcfield::params::Limits::clone(&self) -> Self
+impl core::clone::TrivialClone for funcfield::params::Limits
+impl core::cmp::Eq for funcfield::params::Limits
+pub fn funcfield::params::Limits::assert_fields_are_eq(&self)
+impl core::cmp::PartialEq for funcfield::params::Limits
+pub fn funcfield::params::Limits::eq(&self, &Self) -> bool
+impl core::default::Default for funcfield::params::Limits
+pub fn funcfield::params::Limits::default() -> Self
+impl core::fmt::Debug for funcfield::params::Limits
+pub fn funcfield::params::Limits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for funcfield::params::Limits
+pub fn funcfield::params::Limits::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for funcfield::params::Limits
+impl core::marker::StructuralPartialEq for funcfield::params::Limits
+impl core::marker::Freeze for funcfield::params::Limits
+impl core::marker::Send for funcfield::params::Limits
+impl core::marker::Sync for funcfield::params::Limits
+impl core::marker::Unpin for funcfield::params::Limits
+impl core::marker::UnsafeUnpin for funcfield::params::Limits
+impl core::panic::unwind_safe::RefUnwindSafe for funcfield::params::Limits
+impl core::panic::unwind_safe::UnwindSafe for funcfield::params::Limits
+pub const funcfield::params::DEFAULT_MAX_CANDIDATE_DIMENSION: usize
+pub const funcfield::params::DEFAULT_MAX_COEFFICIENT_DEGREE: usize
+pub const funcfield::params::DEFAULT_MAX_DIVISOR_DEGREE: usize
+pub const funcfield::params::DEFAULT_MAX_EXTENSION_DEGREE: usize
+pub const funcfield::params::DEFAULT_MAX_GENUS: usize
+pub const funcfield::params::DEFAULT_MAX_PLACES: usize
+pub const funcfield::params::DEFAULT_MAX_PLACE_DEGREE: usize
+pub const funcfield::params::DEFAULT_MAX_PRECISION: usize
+pub const funcfield::params::DEFAULT_MAX_RELATIVE_DEGREE: usize
+pub const funcfield::params::DEFAULT_MAX_TOWER_HEIGHT: usize
+pub const funcfield::params::DEFAULT_MAX_WORKSPACE_BYTES: usize
+pub mod funcfield::place
+pub enum funcfield::place::PlaceValue<T>
+pub funcfield::place::PlaceValue::Finite(T)
+pub funcfield::place::PlaceValue::Pole
+impl<T> funcfield::place::PlaceValue<T>
+pub const fn funcfield::place::PlaceValue<T>::as_finite(&self) -> core::option::Option<&T>
+pub fn funcfield::place::PlaceValue<T>::into_finite(self) -> core::option::Option<T>
+pub const fn funcfield::place::PlaceValue<T>::is_finite(&self) -> bool
+pub const fn funcfield::place::PlaceValue<T>::is_pole(&self) -> bool
+pub fn funcfield::place::PlaceValue<T>::map<U>(self, impl core::ops::function::FnOnce(T) -> U) -> funcfield::place::PlaceValue<U>
+impl<T: core::clone::Clone> core::clone::Clone for funcfield::place::PlaceValue<T>
+pub fn funcfield::place::PlaceValue<T>::clone(&self) -> Self
+impl<T: core::cmp::Eq> core::cmp::Eq for funcfield::place::PlaceValue<T>
+pub fn funcfield::place::PlaceValue<T>::assert_fields_are_eq(&self)
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq for funcfield::place::PlaceValue<T>
+pub fn funcfield::place::PlaceValue<T>::eq(&self, &Self) -> bool
+impl<T: core::cmp::PartialEq> core::marker::StructuralPartialEq for funcfield::place::PlaceValue<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for funcfield::place::PlaceValue<T>
+pub fn funcfield::place::PlaceValue<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T: core::hash::Hash> core::hash::Hash for funcfield::place::PlaceValue<T>
+pub fn funcfield::place::PlaceValue<T>::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl<T: core::marker::Copy> core::marker::Copy for funcfield::place::PlaceValue<T>
+impl<T> core::marker::Freeze for funcfield::place::PlaceValue<T> where T: core::marker::Freeze
+impl<T> core::marker::Send for funcfield::place::PlaceValue<T> where T: core::marker::Send
+impl<T> core::marker::Sync for funcfield::place::PlaceValue<T> where T: core::marker::Sync
+impl<T> core::marker::Unpin for funcfield::place::PlaceValue<T> where T: core::marker::Unpin
+impl<T> core::marker::UnsafeUnpin for funcfield::place::PlaceValue<T> where T: core::marker::UnsafeUnpin
+impl<T> core::panic::unwind_safe::RefUnwindSafe for funcfield::place::PlaceValue<T> where T: core::panic::unwind_safe::RefUnwindSafe
+impl<T> core::panic::unwind_safe::UnwindSafe for funcfield::place::PlaceValue<T> where T: core::panic::unwind_safe::UnwindSafe
+pub enum funcfield::place::Valuation
+pub funcfield::place::Valuation::Finite(i64)
+pub funcfield::place::Valuation::Infinity
+impl funcfield::place::Valuation
+pub const fn funcfield::place::Valuation::finite(self) -> core::option::Option<i64>
+pub const fn funcfield::place::Valuation::is_infinity(self) -> bool
+pub const fn funcfield::place::Valuation::is_pole(self) -> bool
+pub const fn funcfield::place::Valuation::is_regular(self) -> bool
+pub const fn funcfield::place::Valuation::pole_order(self) -> u64
+impl core::clone::Clone for funcfield::place::Valuation
+pub fn funcfield::place::Valuation::clone(&self) -> Self
+impl core::clone::TrivialClone for funcfield::place::Valuation
+impl core::cmp::Eq for funcfield::place::Valuation
+pub fn funcfield::place::Valuation::assert_fields_are_eq(&self)
+impl core::cmp::Ord for funcfield::place::Valuation
+pub fn funcfield::place::Valuation::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for funcfield::place::Valuation
+pub fn funcfield::place::Valuation::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for funcfield::place::Valuation
+pub fn funcfield::place::Valuation::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for funcfield::place::Valuation
+pub fn funcfield::place::Valuation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for funcfield::place::Valuation
+pub fn funcfield::place::Valuation::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for funcfield::place::Valuation
+impl core::marker::StructuralPartialEq for funcfield::place::Valuation
+impl core::marker::Freeze for funcfield::place::Valuation
+impl core::marker::Send for funcfield::place::Valuation
+impl core::marker::Sync for funcfield::place::Valuation
+impl core::marker::Unpin for funcfield::place::Valuation
+impl core::marker::UnsafeUnpin for funcfield::place::Valuation
+impl core::panic::unwind_safe::RefUnwindSafe for funcfield::place::Valuation
+impl core::panic::unwind_safe::UnwindSafe for funcfield::place::Valuation
+pub struct funcfield::place::ExpansionWorkspace<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::place::ExpansionWorkspace<F>
+pub const fn funcfield::place::ExpansionWorkspace<F>::new() -> Self
+pub fn funcfield::place::ExpansionWorkspace<F>::retained_bytes(&self) -> usize
+impl<F: fgf::field::FieldBuffer> core::default::Default for funcfield::place::ExpansionWorkspace<F>
+pub fn funcfield::place::ExpansionWorkspace<F>::default() -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::place::ExpansionWorkspace<F>
+pub fn funcfield::place::ExpansionWorkspace<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::place::ExpansionWorkspace<F> where core::option::Option<NewtonCache<F>>: core::marker::Freeze, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Freeze + core::marker::Freeze + core::marker::Freeze + core::marker::Freeze + core::marker::Freeze + core::marker::Freeze
+impl<F> core::marker::Send for funcfield::place::ExpansionWorkspace<F> where core::option::Option<NewtonCache<F>>: core::marker::Send, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Send + core::marker::Send + core::marker::Send + core::marker::Send + core::marker::Send + core::marker::Send
+impl<F> core::marker::Sync for funcfield::place::ExpansionWorkspace<F> where core::option::Option<NewtonCache<F>>: core::marker::Sync, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Sync + core::marker::Sync + core::marker::Sync + core::marker::Sync + core::marker::Sync + core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::place::ExpansionWorkspace<F> where core::option::Option<NewtonCache<F>>: core::marker::Unpin, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Unpin + core::marker::Unpin + core::marker::Unpin + core::marker::Unpin + core::marker::Unpin + core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::place::ExpansionWorkspace<F> where core::option::Option<NewtonCache<F>>: core::marker::UnsafeUnpin, alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::UnsafeUnpin + core::marker::UnsafeUnpin + core::marker::UnsafeUnpin + core::marker::UnsafeUnpin + core::marker::UnsafeUnpin + core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::place::ExpansionWorkspace<F> where core::option::Option<NewtonCache<F>>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::place::ExpansionWorkspace<F> where core::option::Option<NewtonCache<F>>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::place::LaurentJet<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::place::LaurentJet<F>
+pub fn funcfield::place::LaurentJet<F>::add(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub const fn funcfield::place::LaurentJet<F>::as_polynomial(&self) -> &poly_ring::poly::dense::Polynomial<F>
+pub fn funcfield::place::LaurentJet<F>::coefficient(&self, i64) -> core::option::Option<fgf::field::Elem<F>>
+pub const fn funcfield::place::LaurentJet<F>::cutoff(&self) -> i64
+pub fn funcfield::place::LaurentJet<F>::formal_derivative(&self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::place::LaurentJet<F>::is_zero_to_cutoff(&self) -> bool
+pub fn funcfield::place::LaurentJet<F>::mul(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::place::LaurentJet<F>::neg(&self) -> Self
+pub const fn funcfield::place::LaurentJet<F>::parameter(&self) -> &funcfield::place::LocalParameter<F>
+pub fn funcfield::place::LaurentJet<F>::place(&self) -> &funcfield::place::RationalPlace<F>
+pub fn funcfield::place::LaurentJet<F>::precision(&self) -> usize
+pub fn funcfield::place::LaurentJet<F>::residue(&self) -> core::option::Option<fgf::field::Elem<F>>
+pub fn funcfield::place::LaurentJet<F>::scale(&self, fgf::field::Elem<F>) -> Self
+pub const fn funcfield::place::LaurentJet<F>::start(&self) -> i64
+pub fn funcfield::place::LaurentJet<F>::sub(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::place::LaurentJet<F>::truncate(&self, i64) -> Self
+pub fn funcfield::place::LaurentJet<F>::valuation(&self) -> core::option::Option<i64>
+pub fn funcfield::place::LaurentJet<F>::zero(funcfield::place::LocalParameter<F>, i64, i64) -> Self
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::place::LaurentJet<F>
+pub fn funcfield::place::LaurentJet<F>::clone(&self) -> Self
+impl<F: core::fmt::Debug + fgf::field::FieldBuffer> core::fmt::Debug for funcfield::place::LaurentJet<F>
+pub fn funcfield::place::LaurentJet<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::place::LaurentJet<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::place::LaurentJet<F>
+pub fn funcfield::place::LaurentJet<F>::eq(&self, &Self) -> bool
+impl<F> core::marker::Freeze for funcfield::place::LaurentJet<F> where funcfield::place::LocalParameter<F>: core::marker::Freeze, poly_ring::poly::dense::Polynomial<F>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::place::LaurentJet<F> where funcfield::place::LocalParameter<F>: core::marker::Send, poly_ring::poly::dense::Polynomial<F>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::place::LaurentJet<F> where funcfield::place::LocalParameter<F>: core::marker::Sync, poly_ring::poly::dense::Polynomial<F>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::place::LaurentJet<F> where funcfield::place::LocalParameter<F>: core::marker::Unpin, poly_ring::poly::dense::Polynomial<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::place::LaurentJet<F> where funcfield::place::LocalParameter<F>: core::marker::UnsafeUnpin, poly_ring::poly::dense::Polynomial<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::place::LaurentJet<F> where funcfield::place::LocalParameter<F>: core::panic::unwind_safe::RefUnwindSafe, poly_ring::poly::dense::Polynomial<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::place::LaurentJet<F> where funcfield::place::LocalParameter<F>: core::panic::unwind_safe::UnwindSafe, poly_ring::poly::dense::Polynomial<F>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::place::LocalParameter<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::place::LocalParameter<F>
+pub fn funcfield::place::LocalParameter<F>::is_canonical(&self) -> bool
+pub fn funcfield::place::LocalParameter<F>::place(&self) -> &funcfield::place::RationalPlace<F>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::place::LocalParameter<F>
+pub fn funcfield::place::LocalParameter<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::place::LocalParameter<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::place::LocalParameter<F>
+pub fn funcfield::place::LocalParameter<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::place::LocalParameter<F>
+pub fn funcfield::place::LocalParameter<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::place::LocalParameter<F> where alloc::rcs::arc::Arc<LocalParamInner<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::place::LocalParameter<F> where alloc::rcs::arc::Arc<LocalParamInner<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::place::LocalParameter<F> where alloc::rcs::arc::Arc<LocalParamInner<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::place::LocalParameter<F> where alloc::rcs::arc::Arc<LocalParamInner<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::place::LocalParameter<F> where alloc::rcs::arc::Arc<LocalParamInner<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::place::LocalParameter<F> where alloc::rcs::arc::Arc<LocalParamInner<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::place::LocalParameter<F> where alloc::rcs::arc::Arc<LocalParamInner<F>>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::place::Place<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::place::Place<F>
+pub fn funcfield::place::Place<F>::as_rational(&self) -> core::option::Option<funcfield::place::RationalPlace<F>>
+pub fn funcfield::place::Place<F>::base_prime(&self) -> core::option::Option<&poly_ring::poly::dense::Polynomial<F>>
+pub fn funcfield::place::Place<F>::cmp_in_field(&self, &Self) -> core::cmp::Ordering
+pub fn funcfield::place::Place<F>::degree(&self) -> usize
+pub fn funcfield::place::Place<F>::different_exponent(&self) -> usize
+pub fn funcfield::place::Place<F>::is_finite(&self) -> bool
+pub fn funcfield::place::Place<F>::is_infinite(&self) -> bool
+pub fn funcfield::place::Place<F>::is_rational(&self) -> bool
+pub fn funcfield::place::Place<F>::key(&self) -> &funcfield::place::PlaceKey
+pub fn funcfield::place::Place<F>::ramification_index(&self) -> usize
+pub fn funcfield::place::Place<F>::relative_degree(&self) -> usize
+pub fn funcfield::place::Place<F>::residue_field(&self) -> &funcfield::place::ResidueField<F>
+pub fn funcfield::place::Place<F>::same_field(&self, &Self) -> bool
+pub fn funcfield::place::Place<F>::try_into_rational(self) -> core::option::Option<funcfield::place::RationalPlace<F>>
+pub fn funcfield::place::Place<F>::x_coordinate(&self) -> core::option::Option<fgf::field::Elem<F>>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::place::Place<F>
+pub fn funcfield::place::Place<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::place::Place<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::place::Place<F>
+pub fn funcfield::place::Place<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::convert::From<funcfield::place::RationalPlace<F>> for funcfield::place::Place<F>
+pub fn funcfield::place::Place<F>::from(funcfield::place::RationalPlace<F>) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::place::Place<F>
+pub fn funcfield::place::Place<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::place::Place<F> where alloc::rcs::arc::Arc<PlaceInner<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::place::Place<F> where alloc::rcs::arc::Arc<PlaceInner<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::place::Place<F> where alloc::rcs::arc::Arc<PlaceInner<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::place::Place<F> where alloc::rcs::arc::Arc<PlaceInner<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::place::Place<F> where alloc::rcs::arc::Arc<PlaceInner<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::place::Place<F> where alloc::rcs::arc::Arc<PlaceInner<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::place::Place<F> where alloc::rcs::arc::Arc<PlaceInner<F>>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::place::PlaceKey
+impl funcfield::place::PlaceKey
+pub const fn funcfield::place::PlaceKey::is_finite(&self) -> bool
+pub const fn funcfield::place::PlaceKey::is_infinite(&self) -> bool
+pub const fn funcfield::place::PlaceKey::place_degree(&self) -> usize
+impl core::clone::Clone for funcfield::place::PlaceKey
+pub fn funcfield::place::PlaceKey::clone(&self) -> Self
+impl core::cmp::Eq for funcfield::place::PlaceKey
+pub fn funcfield::place::PlaceKey::assert_fields_are_eq(&self)
+impl core::cmp::Ord for funcfield::place::PlaceKey
+pub fn funcfield::place::PlaceKey::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for funcfield::place::PlaceKey
+pub fn funcfield::place::PlaceKey::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for funcfield::place::PlaceKey
+pub fn funcfield::place::PlaceKey::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for funcfield::place::PlaceKey
+pub fn funcfield::place::PlaceKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for funcfield::place::PlaceKey
+pub fn funcfield::place::PlaceKey::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for funcfield::place::PlaceKey
+impl core::marker::Freeze for funcfield::place::PlaceKey
+impl core::marker::Send for funcfield::place::PlaceKey
+impl core::marker::Sync for funcfield::place::PlaceKey
+impl core::marker::Unpin for funcfield::place::PlaceKey
+impl core::marker::UnsafeUnpin for funcfield::place::PlaceKey
+impl core::panic::unwind_safe::RefUnwindSafe for funcfield::place::PlaceKey
+impl core::panic::unwind_safe::UnwindSafe for funcfield::place::PlaceKey
+pub struct funcfield::place::RationalPlace<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::place::RationalPlace<F>
+pub const fn funcfield::place::RationalPlace<F>::as_place(&self) -> &funcfield::place::Place<F>
+pub fn funcfield::place::RationalPlace<F>::cmp_in_field(&self, &Self) -> core::cmp::Ordering
+pub fn funcfield::place::RationalPlace<F>::different_exponent(&self) -> usize
+pub fn funcfield::place::RationalPlace<F>::into_place(self) -> funcfield::place::Place<F>
+pub fn funcfield::place::RationalPlace<F>::is_finite(&self) -> bool
+pub fn funcfield::place::RationalPlace<F>::is_infinite(&self) -> bool
+pub fn funcfield::place::RationalPlace<F>::key(&self) -> &funcfield::place::PlaceKey
+pub fn funcfield::place::RationalPlace<F>::ramification_index(&self) -> usize
+pub fn funcfield::place::RationalPlace<F>::x_coordinate(&self) -> core::option::Option<fgf::field::Elem<F>>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::place::RationalPlace<F>
+pub fn funcfield::place::RationalPlace<F>::clone(&self) -> Self
+impl<F: core::fmt::Debug + fgf::field::FieldBuffer> core::fmt::Debug for funcfield::place::RationalPlace<F>
+pub fn funcfield::place::RationalPlace<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::place::RationalPlace<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::place::RationalPlace<F>
+pub fn funcfield::place::RationalPlace<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::convert::From<funcfield::place::RationalPlace<F>> for funcfield::place::Place<F>
+pub fn funcfield::place::Place<F>::from(funcfield::place::RationalPlace<F>) -> Self
+impl<F> core::marker::Freeze for funcfield::place::RationalPlace<F> where funcfield::place::Place<F>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::place::RationalPlace<F> where funcfield::place::Place<F>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::place::RationalPlace<F> where funcfield::place::Place<F>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::place::RationalPlace<F> where funcfield::place::Place<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::place::RationalPlace<F> where funcfield::place::Place<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::place::RationalPlace<F> where funcfield::place::Place<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::place::RationalPlace<F> where funcfield::place::Place<F>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::place::Residue<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::place::Residue<F>
+pub fn funcfield::place::Residue<F>::add(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::place::Residue<F>::as_base(&self) -> core::option::Option<fgf::field::Elem<F>>
+pub const fn funcfield::place::Residue<F>::as_polynomial(&self) -> &poly_ring::poly::dense::Polynomial<F>
+pub fn funcfield::place::Residue<F>::div(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::place::Residue<F>::inv(&self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::place::Residue<F>::is_zero(&self) -> bool
+pub fn funcfield::place::Residue<F>::mul(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::place::Residue<F>::neg(&self) -> Self
+pub const fn funcfield::place::Residue<F>::residue_field(&self) -> &funcfield::place::ResidueField<F>
+pub fn funcfield::place::Residue<F>::sub(&self, &Self) -> core::result::Result<Self, funcfield::error::Error>
+pub fn funcfield::place::Residue<F>::trace(&self) -> fgf::field::Elem<F>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::place::Residue<F>
+pub fn funcfield::place::Residue<F>::clone(&self) -> Self
+impl<F: core::fmt::Debug + fgf::field::FieldBuffer> core::fmt::Debug for funcfield::place::Residue<F>
+pub fn funcfield::place::Residue<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::place::Residue<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::place::Residue<F>
+pub fn funcfield::place::Residue<F>::eq(&self, &Self) -> bool
+impl<F> core::marker::Freeze for funcfield::place::Residue<F> where funcfield::place::ResidueField<F>: core::marker::Freeze, poly_ring::poly::dense::Polynomial<F>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::place::Residue<F> where funcfield::place::ResidueField<F>: core::marker::Send, poly_ring::poly::dense::Polynomial<F>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::place::Residue<F> where funcfield::place::ResidueField<F>: core::marker::Sync, poly_ring::poly::dense::Polynomial<F>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::place::Residue<F> where funcfield::place::ResidueField<F>: core::marker::Unpin, poly_ring::poly::dense::Polynomial<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::place::Residue<F> where funcfield::place::ResidueField<F>: core::marker::UnsafeUnpin, poly_ring::poly::dense::Polynomial<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::place::Residue<F> where funcfield::place::ResidueField<F>: core::panic::unwind_safe::RefUnwindSafe, poly_ring::poly::dense::Polynomial<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::place::Residue<F> where funcfield::place::ResidueField<F>: core::panic::unwind_safe::UnwindSafe, poly_ring::poly::dense::Polynomial<F>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::place::ResidueField<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::place::ResidueField<F>
+pub fn funcfield::place::ResidueField<F>::degree(&self) -> usize
+pub fn funcfield::place::ResidueField<F>::from_base(&self, fgf::field::Elem<F>) -> core::result::Result<funcfield::place::Residue<F>, funcfield::error::Error>
+pub fn funcfield::place::ResidueField<F>::from_polynomial(&self, &poly_ring::poly::dense::Polynomial<F>) -> core::result::Result<funcfield::place::Residue<F>, funcfield::error::Error>
+pub fn funcfield::place::ResidueField<F>::modulus(&self) -> &poly_ring::poly::dense::Polynomial<F>
+pub fn funcfield::place::ResidueField<F>::one(&self) -> core::result::Result<funcfield::place::Residue<F>, funcfield::error::Error>
+pub fn funcfield::place::ResidueField<F>::zero(&self) -> funcfield::place::Residue<F>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::place::ResidueField<F>
+pub fn funcfield::place::ResidueField<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::place::ResidueField<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::place::ResidueField<F>
+pub fn funcfield::place::ResidueField<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::place::ResidueField<F>
+pub fn funcfield::place::ResidueField<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::place::ResidueField<F> where alloc::rcs::arc::Arc<ResidueFieldInner<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::place::ResidueField<F> where alloc::rcs::arc::Arc<ResidueFieldInner<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::place::ResidueField<F> where alloc::rcs::arc::Arc<ResidueFieldInner<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::place::ResidueField<F> where alloc::rcs::arc::Arc<ResidueFieldInner<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::place::ResidueField<F> where alloc::rcs::arc::Arc<ResidueFieldInner<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::place::ResidueField<F> where alloc::rcs::arc::Arc<ResidueFieldInner<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::place::ResidueField<F> where alloc::rcs::arc::Arc<ResidueFieldInner<F>>: core::panic::unwind_safe::UnwindSafe
+pub mod funcfield::space
+pub struct funcfield::space::Coordinates<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::space::Coordinates<F>
+pub fn funcfield::space::Coordinates<F>::add(&self, &Self) -> Self
+pub fn funcfield::space::Coordinates<F>::as_slice(&self) -> &[fgf::field::Elem<F>]
+pub fn funcfield::space::Coordinates<F>::is_empty(&self) -> bool
+pub fn funcfield::space::Coordinates<F>::is_zero(&self) -> bool
+pub fn funcfield::space::Coordinates<F>::len(&self) -> usize
+pub fn funcfield::space::Coordinates<F>::same_space(&self, &Self) -> bool
+pub fn funcfield::space::Coordinates<F>::scale(&self, fgf::field::Elem<F>) -> Self
+pub fn funcfield::space::Coordinates<F>::sub(&self, &Self) -> Self
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::space::Coordinates<F>
+pub fn funcfield::space::Coordinates<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::space::Coordinates<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::space::Coordinates<F>
+pub fn funcfield::space::Coordinates<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::space::Coordinates<F>
+pub fn funcfield::space::Coordinates<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::space::Coordinates<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::space::Coordinates<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::space::Coordinates<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::space::Coordinates<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::space::Coordinates<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::space::Coordinates<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::space::Coordinates<F> where alloc::vec::Vec<fgf::field::Elem<F>>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::space::EvaluationPlan<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::space::EvaluationPlan<F>
+pub fn funcfield::space::EvaluationPlan<F>::basis_values_into(&self, usize, &mut [fgf::field::Elem<F>])
+pub fn funcfield::space::EvaluationPlan<F>::belongs_to(&self, &funcfield::space::RiemannRochSpace<F>) -> bool
+pub const fn funcfield::space::EvaluationPlan<F>::dimension(&self) -> usize
+pub fn funcfield::space::EvaluationPlan<F>::evaluate_into(&self, &funcfield::space::Coordinates<F>, &mut funcfield::space::EvaluationWorkspace<F>, &mut [fgf::field::Elem<F>]) -> core::result::Result<(), funcfield::error::Error>
+pub fn funcfield::space::EvaluationPlan<F>::evaluate_slice_into(&self, &[fgf::field::Elem<F>], &mut funcfield::space::EvaluationWorkspace<F>, &mut [fgf::field::Elem<F>]) -> core::result::Result<(), funcfield::error::Error>
+pub fn funcfield::space::EvaluationPlan<F>::places(&self) -> &[funcfield::place::RationalPlace<F>]
+pub fn funcfield::space::EvaluationPlan<F>::point_count(&self) -> usize
+pub fn funcfield::space::EvaluationPlan<F>::to_evaluation_table(&self, funcfield::params::Limits) -> core::result::Result<order_domain::eval::table::EvaluationTable<F>, funcfield::error::Error>
+pub fn funcfield::space::EvaluationPlan<F>::to_matrix(&self) -> core::result::Result<gfm::dense::matrix::Matrix<F>, funcfield::error::Error>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::space::EvaluationPlan<F>
+pub fn funcfield::space::EvaluationPlan<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::space::EvaluationPlan<F>
+pub fn funcfield::space::EvaluationPlan<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::space::EvaluationPlan<F> where alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::marker::Freeze, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::space::EvaluationPlan<F> where alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::marker::Send, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::space::EvaluationPlan<F> where alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::marker::Sync, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::space::EvaluationPlan<F> where alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::marker::Unpin, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::space::EvaluationPlan<F> where alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::marker::UnsafeUnpin, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::space::EvaluationPlan<F> where alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::space::EvaluationPlan<F> where alloc::vec::Vec<funcfield::place::RationalPlace<F>>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::space::EvaluationWorkspace<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::space::EvaluationWorkspace<F>
+pub const fn funcfield::space::EvaluationWorkspace<F>::new() -> Self
+pub fn funcfield::space::EvaluationWorkspace<F>::retained_bytes(&self) -> usize
+pub fn funcfield::space::EvaluationWorkspace<F>::with_capacity(usize) -> core::result::Result<Self, funcfield::error::Error>
+impl<F: fgf::field::FieldBuffer> core::default::Default for funcfield::space::EvaluationWorkspace<F>
+pub fn funcfield::space::EvaluationWorkspace<F>::default() -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::space::EvaluationWorkspace<F>
+pub fn funcfield::space::EvaluationWorkspace<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::space::EvaluationWorkspace<F> where core::marker::PhantomData<fn() -> F>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::space::EvaluationWorkspace<F> where core::marker::PhantomData<fn() -> F>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::space::EvaluationWorkspace<F> where core::marker::PhantomData<fn() -> F>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::space::EvaluationWorkspace<F> where core::marker::PhantomData<fn() -> F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::space::EvaluationWorkspace<F> where core::marker::PhantomData<fn() -> F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::space::EvaluationWorkspace<F> where core::marker::PhantomData<fn() -> F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::space::EvaluationWorkspace<F> where core::marker::PhantomData<fn() -> F>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::space::LocalJetMap<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::space::LocalJetMap<F>
+pub fn funcfield::space::LocalJetMap<F>::from_jet(&self, &funcfield::place::LaurentJet<F>) -> core::result::Result<core::option::Option<funcfield::space::Coordinates<F>>, funcfield::error::Error>
+pub const fn funcfield::space::LocalJetMap<F>::injective_cutoff(&self) -> i64
+pub fn funcfield::space::LocalJetMap<F>::injective_precision(&self) -> usize
+pub fn funcfield::space::LocalJetMap<F>::jets_into(&self, &funcfield::space::Coordinates<F>, &mut [fgf::field::Elem<F>])
+pub const fn funcfield::space::LocalJetMap<F>::parameter(&self) -> &funcfield::place::LocalParameter<F>
+pub const fn funcfield::space::LocalJetMap<F>::start(&self) -> i64
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::space::LocalJetMap<F>
+pub fn funcfield::space::LocalJetMap<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::space::LocalJetMap<F>
+pub fn funcfield::space::LocalJetMap<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::space::LocalJetMap<F> where funcfield::place::LocalParameter<F>: core::marker::Freeze, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::marker::Freeze, gfm::dense::matrix::Matrix<F>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::space::LocalJetMap<F> where funcfield::place::LocalParameter<F>: core::marker::Send, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::marker::Send, gfm::dense::matrix::Matrix<F>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::space::LocalJetMap<F> where funcfield::place::LocalParameter<F>: core::marker::Sync, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::marker::Sync, gfm::dense::matrix::Matrix<F>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::space::LocalJetMap<F> where funcfield::place::LocalParameter<F>: core::marker::Unpin, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::marker::Unpin, gfm::dense::matrix::Matrix<F>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::space::LocalJetMap<F> where funcfield::place::LocalParameter<F>: core::marker::UnsafeUnpin, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::marker::UnsafeUnpin, gfm::dense::matrix::Matrix<F>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::space::LocalJetMap<F> where funcfield::place::LocalParameter<F>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::panic::unwind_safe::RefUnwindSafe, gfm::dense::matrix::Matrix<F>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::space::LocalJetMap<F> where funcfield::place::LocalParameter<F>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<alloc::vec::Vec<fgf::field::Elem<F>>>: core::panic::unwind_safe::UnwindSafe, gfm::dense::matrix::Matrix<F>: core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::space::OnePointBasis<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::space::OnePointBasis<F>
+pub fn funcfield::space::OnePointBasis<F>::apery_basis(&self) -> &[funcfield::function::Function<F>]
+pub fn funcfield::space::OnePointBasis<F>::apery_generator(&self, usize) -> &funcfield::function::Function<F>
+pub const fn funcfield::space::OnePointBasis<F>::apery_relations(&self) -> &order_domain::semigroup::apery::AperyRelations<F>
+pub const fn funcfield::space::OnePointBasis<F>::apery_to_canonical_matrix(&self) -> &gfm::dense::matrix::Matrix<F>
+pub const fn funcfield::space::OnePointBasis<F>::canonical_to_apery_matrix(&self) -> &gfm::dense::matrix::Matrix<F>
+pub const fn funcfield::space::OnePointBasis<F>::field(&self) -> &funcfield::field::FunctionField<F>
+pub const fn funcfield::space::OnePointBasis<F>::max_pole_order(&self) -> usize
+pub const fn funcfield::space::OnePointBasis<F>::module_variable(&self) -> &funcfield::function::Function<F>
+pub const fn funcfield::space::OnePointBasis<F>::pole(&self) -> &funcfield::place::RationalPlace<F>
+pub const fn funcfield::space::OnePointBasis<F>::semigroup(&self) -> &order_domain::semigroup::numerical::NumericalSemigroup
+pub const fn funcfield::space::OnePointBasis<F>::semigroup_algebra(&self) -> &order_domain::semigroup::algebra::SemigroupAlgebra<F>
+pub const fn funcfield::space::OnePointBasis<F>::space(&self) -> &funcfield::space::RiemannRochSpace<F>
+pub fn funcfield::space::OnePointBasis<F>::to_evaluation_table(&self, &[funcfield::place::RationalPlace<F>], funcfield::params::Limits) -> core::result::Result<order_domain::eval::table::EvaluationTable<F>, funcfield::error::Error>
+pub fn funcfield::space::OnePointBasis<F>::to_semigroup_algebra(&self) -> order_domain::semigroup::algebra::SemigroupAlgebra<F>
+pub fn funcfield::space::OnePointBasis<F>::vanishing_ideal_basis(&self, &[funcfield::place::RationalPlace<F>]) -> core::result::Result<polymat::matrix::PolynomialMatrix<F>, funcfield::error::Error>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::space::OnePointBasis<F>
+pub fn funcfield::space::OnePointBasis<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::space::OnePointBasis<F>
+pub fn funcfield::space::OnePointBasis<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::space::OnePointBasis<F> where funcfield::field::FunctionField<F>: core::marker::Freeze, funcfield::place::RationalPlace<F>: core::marker::Freeze, funcfield::space::RiemannRochSpace<F>: core::marker::Freeze, order_domain::semigroup::apery::AperyRelations<F>: core::marker::Freeze, order_domain::semigroup::algebra::SemigroupAlgebra<F>: core::marker::Freeze, funcfield::function::Function<F>: core::marker::Freeze, alloc::vec::Vec<funcfield::function::Function<F>>: core::marker::Freeze + core::marker::Freeze, gfm::dense::matrix::Matrix<F>: core::marker::Freeze + core::marker::Freeze
+impl<F> core::marker::Send for funcfield::space::OnePointBasis<F> where funcfield::field::FunctionField<F>: core::marker::Send, funcfield::place::RationalPlace<F>: core::marker::Send, funcfield::space::RiemannRochSpace<F>: core::marker::Send, order_domain::semigroup::apery::AperyRelations<F>: core::marker::Send, order_domain::semigroup::algebra::SemigroupAlgebra<F>: core::marker::Send, funcfield::function::Function<F>: core::marker::Send, alloc::vec::Vec<funcfield::function::Function<F>>: core::marker::Send + core::marker::Send, gfm::dense::matrix::Matrix<F>: core::marker::Send + core::marker::Send
+impl<F> core::marker::Sync for funcfield::space::OnePointBasis<F> where funcfield::field::FunctionField<F>: core::marker::Sync, funcfield::place::RationalPlace<F>: core::marker::Sync, funcfield::space::RiemannRochSpace<F>: core::marker::Sync, order_domain::semigroup::apery::AperyRelations<F>: core::marker::Sync, order_domain::semigroup::algebra::SemigroupAlgebra<F>: core::marker::Sync, funcfield::function::Function<F>: core::marker::Sync, alloc::vec::Vec<funcfield::function::Function<F>>: core::marker::Sync + core::marker::Sync, gfm::dense::matrix::Matrix<F>: core::marker::Sync + core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::space::OnePointBasis<F> where funcfield::field::FunctionField<F>: core::marker::Unpin, funcfield::place::RationalPlace<F>: core::marker::Unpin, funcfield::space::RiemannRochSpace<F>: core::marker::Unpin, order_domain::semigroup::apery::AperyRelations<F>: core::marker::Unpin, order_domain::semigroup::algebra::SemigroupAlgebra<F>: core::marker::Unpin, funcfield::function::Function<F>: core::marker::Unpin, alloc::vec::Vec<funcfield::function::Function<F>>: core::marker::Unpin + core::marker::Unpin, gfm::dense::matrix::Matrix<F>: core::marker::Unpin + core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::space::OnePointBasis<F> where funcfield::field::FunctionField<F>: core::marker::UnsafeUnpin, funcfield::place::RationalPlace<F>: core::marker::UnsafeUnpin, funcfield::space::RiemannRochSpace<F>: core::marker::UnsafeUnpin, order_domain::semigroup::apery::AperyRelations<F>: core::marker::UnsafeUnpin, order_domain::semigroup::algebra::SemigroupAlgebra<F>: core::marker::UnsafeUnpin, funcfield::function::Function<F>: core::marker::UnsafeUnpin, alloc::vec::Vec<funcfield::function::Function<F>>: core::marker::UnsafeUnpin + core::marker::UnsafeUnpin, gfm::dense::matrix::Matrix<F>: core::marker::UnsafeUnpin + core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::space::OnePointBasis<F> where funcfield::field::FunctionField<F>: core::panic::unwind_safe::RefUnwindSafe, funcfield::place::RationalPlace<F>: core::panic::unwind_safe::RefUnwindSafe, funcfield::space::RiemannRochSpace<F>: core::panic::unwind_safe::RefUnwindSafe, order_domain::semigroup::apery::AperyRelations<F>: core::panic::unwind_safe::RefUnwindSafe, order_domain::semigroup::algebra::SemigroupAlgebra<F>: core::panic::unwind_safe::RefUnwindSafe, funcfield::function::Function<F>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<funcfield::function::Function<F>>: core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe, gfm::dense::matrix::Matrix<F>: core::panic::unwind_safe::RefUnwindSafe + core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::space::OnePointBasis<F> where funcfield::field::FunctionField<F>: core::panic::unwind_safe::UnwindSafe, funcfield::place::RationalPlace<F>: core::panic::unwind_safe::UnwindSafe, funcfield::space::RiemannRochSpace<F>: core::panic::unwind_safe::UnwindSafe, order_domain::semigroup::apery::AperyRelations<F>: core::panic::unwind_safe::UnwindSafe, order_domain::semigroup::algebra::SemigroupAlgebra<F>: core::panic::unwind_safe::UnwindSafe, funcfield::function::Function<F>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<funcfield::function::Function<F>>: core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe, gfm::dense::matrix::Matrix<F>: core::panic::unwind_safe::UnwindSafe + core::panic::unwind_safe::UnwindSafe
+pub struct funcfield::space::RiemannRochSpace<F: fgf::field::FieldBuffer>
+impl<F: fgf::field::FieldBuffer> funcfield::space::RiemannRochSpace<F>
+pub const fn funcfield::space::RiemannRochSpace<F>::anchor_place(&self) -> &funcfield::place::Place<F>
+pub fn funcfield::space::RiemannRochSpace<F>::basis(&self) -> &[funcfield::function::Function<F>]
+pub fn funcfield::space::RiemannRochSpace<F>::basis_function(&self, usize) -> &funcfield::function::Function<F>
+pub fn funcfield::space::RiemannRochSpace<F>::contains(&self, &funcfield::function::Function<F>) -> core::result::Result<bool, funcfield::error::Error>
+pub fn funcfield::space::RiemannRochSpace<F>::coordinates(&self, &[fgf::field::Elem<F>]) -> funcfield::space::Coordinates<F>
+pub fn funcfield::space::RiemannRochSpace<F>::coordinates_of(&self, &funcfield::function::Function<F>) -> core::result::Result<core::option::Option<funcfield::space::Coordinates<F>>, funcfield::error::Error>
+pub fn funcfield::space::RiemannRochSpace<F>::dimension(&self) -> usize
+pub const fn funcfield::space::RiemannRochSpace<F>::divisor(&self) -> &funcfield::divisor::Divisor<F>
+pub fn funcfield::space::RiemannRochSpace<F>::evaluation_plan(&self, alloc::vec::Vec<funcfield::place::RationalPlace<F>>, funcfield::params::Limits) -> core::result::Result<funcfield::space::EvaluationPlan<F>, funcfield::error::Error>
+pub fn funcfield::space::RiemannRochSpace<F>::field(&self) -> &funcfield::field::FunctionField<F>
+pub fn funcfield::space::RiemannRochSpace<F>::is_zero_space(&self) -> bool
+pub fn funcfield::space::RiemannRochSpace<F>::local_jet_map(&self, funcfield::place::LocalParameter<F>, funcfield::params::Limits) -> core::result::Result<funcfield::space::LocalJetMap<F>, funcfield::error::Error>
+pub fn funcfield::space::RiemannRochSpace<F>::pole_orders(&self) -> &[i64]
+pub fn funcfield::space::RiemannRochSpace<F>::reconstruct(&self, &funcfield::space::Coordinates<F>) -> core::result::Result<funcfield::function::Function<F>, funcfield::error::Error>
+impl<F: core::clone::Clone + fgf::field::FieldBuffer> core::clone::Clone for funcfield::space::RiemannRochSpace<F>
+pub fn funcfield::space::RiemannRochSpace<F>::clone(&self) -> Self
+impl<F: fgf::field::FieldBuffer> core::cmp::Eq for funcfield::space::RiemannRochSpace<F>
+impl<F: fgf::field::FieldBuffer> core::cmp::PartialEq for funcfield::space::RiemannRochSpace<F>
+pub fn funcfield::space::RiemannRochSpace<F>::eq(&self, &Self) -> bool
+impl<F: fgf::field::FieldBuffer> core::fmt::Debug for funcfield::space::RiemannRochSpace<F>
+pub fn funcfield::space::RiemannRochSpace<F>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<F> core::marker::Freeze for funcfield::space::RiemannRochSpace<F> where funcfield::field::FunctionField<F>: core::marker::Freeze, funcfield::divisor::Divisor<F>: core::marker::Freeze, funcfield::place::Place<F>: core::marker::Freeze, alloc::vec::Vec<funcfield::function::Function<F>>: core::marker::Freeze, core::option::Option<CoordSolver<F>>: core::marker::Freeze
+impl<F> core::marker::Send for funcfield::space::RiemannRochSpace<F> where funcfield::field::FunctionField<F>: core::marker::Send, funcfield::divisor::Divisor<F>: core::marker::Send, funcfield::place::Place<F>: core::marker::Send, alloc::vec::Vec<funcfield::function::Function<F>>: core::marker::Send, core::option::Option<CoordSolver<F>>: core::marker::Send
+impl<F> core::marker::Sync for funcfield::space::RiemannRochSpace<F> where funcfield::field::FunctionField<F>: core::marker::Sync, funcfield::divisor::Divisor<F>: core::marker::Sync, funcfield::place::Place<F>: core::marker::Sync, alloc::vec::Vec<funcfield::function::Function<F>>: core::marker::Sync, core::option::Option<CoordSolver<F>>: core::marker::Sync
+impl<F> core::marker::Unpin for funcfield::space::RiemannRochSpace<F> where funcfield::field::FunctionField<F>: core::marker::Unpin, funcfield::divisor::Divisor<F>: core::marker::Unpin, funcfield::place::Place<F>: core::marker::Unpin, alloc::vec::Vec<funcfield::function::Function<F>>: core::marker::Unpin, core::option::Option<CoordSolver<F>>: core::marker::Unpin
+impl<F> core::marker::UnsafeUnpin for funcfield::space::RiemannRochSpace<F> where funcfield::field::FunctionField<F>: core::marker::UnsafeUnpin, funcfield::divisor::Divisor<F>: core::marker::UnsafeUnpin, funcfield::place::Place<F>: core::marker::UnsafeUnpin, alloc::vec::Vec<funcfield::function::Function<F>>: core::marker::UnsafeUnpin, core::option::Option<CoordSolver<F>>: core::marker::UnsafeUnpin
+impl<F> core::panic::unwind_safe::RefUnwindSafe for funcfield::space::RiemannRochSpace<F> where funcfield::field::FunctionField<F>: core::panic::unwind_safe::RefUnwindSafe, funcfield::divisor::Divisor<F>: core::panic::unwind_safe::RefUnwindSafe, funcfield::place::Place<F>: core::panic::unwind_safe::RefUnwindSafe, alloc::vec::Vec<funcfield::function::Function<F>>: core::panic::unwind_safe::RefUnwindSafe, core::option::Option<CoordSolver<F>>: core::panic::unwind_safe::RefUnwindSafe
+impl<F> core::panic::unwind_safe::UnwindSafe for funcfield::space::RiemannRochSpace<F> where funcfield::field::FunctionField<F>: core::panic::unwind_safe::UnwindSafe, funcfield::divisor::Divisor<F>: core::panic::unwind_safe::UnwindSafe, funcfield::place::Place<F>: core::panic::unwind_safe::UnwindSafe, alloc::vec::Vec<funcfield::function::Function<F>>: core::panic::unwind_safe::UnwindSafe, core::option::Option<CoordSolver<F>>: core::panic::unwind_safe::UnwindSafe
+# external re-exports
