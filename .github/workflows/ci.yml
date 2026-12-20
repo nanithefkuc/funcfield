@@ -210,20 +210,6 @@ jobs:
           pattern: coverage-*
       - run: just _cover-merge
 
-  package:
-    name: package check (MSRV 1.93)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.93"
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: just
-      - uses: Swatinem/rust-cache@v2
-      - run: just validate package
-
   minimal-versions:
     name: direct minimal versions
     runs-on: ubuntu-latest

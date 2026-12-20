@@ -57,8 +57,9 @@ canonical path per item; single `internals` facade (`K5`).
 
 ## Feature Matrix & Domain Guarantees
 
-Dependencies use three-component SemVer caret floors (`fgf`, `gfm`, `poly-ring`,
-`polymat`, `order-domain`; dev-only `criterion`) with zero `=` pins (`U4`).
+Published dependencies use three-component SemVer caret floors (`fgf`, `gfm`,
+`poly-ring`, `polymat`; dev-only `criterion`) with zero `=` pins (`U4`);
+`order-domain` is pinned to its released git tag (`v0.1.0`) until published.
 Features: `default = ["std", "simd"]`, `std`, `simd`, `simd512`, `internals = []`.
 
 - **Characteristic-exact:** Never assume char 2; never invert zero without checking `is_zero()`.
