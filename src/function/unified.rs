@@ -898,12 +898,28 @@ impl<F: FieldBuffer> Function<F> {
             }
         }
 
-        let need_prec = if cutoff >= 0 {
-            usize::try_from(cutoff).unwrap_or(0) + max_den_deg
-        } else {
-            max_den_deg
-        };
-        let work_prec = need_prec.max(1);
+        // Pass 1 requires `max_den_deg + 1` coefficients so `den(alpha + T)`
+        // never misses its leading `T^{max_den_deg}` term (e.g., `(x - alpha)^d`
+        // when `cutoff <= 0`). Pass 2 requires `vd + eff_len = 2 * vd + cutoff <=
+        // 2 * max_den_deg + cutoff` coefficients for series inversion.
+        let min_den_prec = max_den_deg.checked_add(1).ok_or(Error::GeometryOverflow {
+            resource: "newton denominator scan precision",
+        })?;
+        let two_den = checked_mul(2, max_den_deg, "newton series inversion precision")?;
+        let inv_prec = i128::try_from(two_den)
+            .ok()
+            .and_then(|v| v.checked_add(i128::from(cutoff)))
+            .and_then(|v| {
+                if v <= 0 {
+                    Some(0_usize)
+                } else {
+                    usize::try_from(v).ok()
+                }
+            })
+            .ok_or(Error::GeometryOverflow {
+                resource: "newton expansion precision",
+            })?;
+        let work_prec = min_den_prec.max(inv_prec).max(1);
 
         match (&self.field.rep, y_anchor) {
             (FieldRep::Rational(_), None) => {
