@@ -24,7 +24,7 @@
 
 | Setting | Value |
 | --- | --- |
-| Dependencies | `fgf` 4.5.0, `gfm` 2.2.4, `poly-ring` 2.4.0, `polymat` 1.1.1, `order-domain` 0.1.0, Criterion 0.8.2 |
+| Dependencies | Criterion self-suite (`#3`): `fgf` 4.5.1, `gfm` 2.3.0, `poly-ring` 2.5.0, `polymat` 1.1.2, `order-domain` 0.1.1, Criterion 0.8.2 (`0.1.0` competitor matrix baseline used `fgf` 4.5.0, `gfm` 2.2.4, `poly-ring` 2.4.0, `polymat` 1.1.1, `order-domain` 0.1.0) |
 | Build | `--all-features`, `lto = "thin"`, `codegen-units = 1`, no custom `RUSTFLAGS` |
 | Isolation | Exclusive host benchmark lock (`etale-bench`), single isolated core (`3` on Willow Cove, `8` on Golden Cove), `setarch -R`, single-threaded (`RAYON_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `JULIA_NUM_THREADS=1`) |
 | Resolved `fgf` backends | Sub-byte binary fields (`GF(4)`, `GF(16)`): `Scalar` on both hosts; prime fields (`GF(101)`, `Mersenne31`): `V4x` on Willow Cove, `V3` on Golden Cove |
@@ -33,16 +33,29 @@
 
 ## Criterion Self-Suite (`benches/funcfield.rs`)
 
+Current medians (`Willow Cove / Golden Cove`, 3 consecutive `--quick --noplot` rounds per host, interleaved in the same session against unmodified `0.1.0` `0481ae5`):
+
 | Benchmark | Curve / Field | Operation | Latency (µs) |
 | --- | --- | --- | ---: |
-| `hermitian_gf16_construct` | Hermitian over `GF(16)` ($g = 6$) | Field construction and maximal orders | 236.9 / 127.5 |
-| `hermitian_gf16_rr_20` | Hermitian over `GF(16)` ($g = 6$) | Riemann–Roch space $L(20 P_\infty)$ ($\dim = 15$) | 1,387 / 741.4 |
-| `hermitian_gf16_eval_plan_64pts` | Hermitian over `GF(16)` ($g = 6$) | Prepared 64-point evaluation (warmed) | 19.51 / 8.877 |
-| `hermitian_gf16_newton_jet_16` | Hermitian over `GF(16)` ($g = 6$) | Order-16 local Laurent jet (warmed Newton) | 0.757 / 0.381 |
-| `klein_quartic_gf16_construct` | Klein quartic over `GF(16)` ($g = 3$) | Field construction and maximal orders | 236.5 / 123.3 |
-| `gs96_gf4_h2_rr_8` | GS96 wild tower over `GF(4)` (height 2, $g = 3$) | Relative tower Riemann–Roch $L(8 P_\infty)$ ($\dim = 6$) | 31,674 / 17,347 |
+| `hermitian_gf16_construct` | Hermitian over `GF(16)` ($g = 6$) | Field construction and maximal orders | 202.9 / 109.4 |
+| `hermitian_gf16_rr_20` | Hermitian over `GF(16)` ($g = 6$) | Riemann–Roch space $L(20 P_\infty)$ ($\dim = 15$) | 181.5 / 95.66 |
+| `hermitian_gf16_eval_plan_64pts` | Hermitian over `GF(16)` ($g = 6$) | Prepared 64-point evaluation (warmed) | 19.51 / 8.866 |
+| `hermitian_gf16_newton_jet_16` | Hermitian over `GF(16)` ($g = 6$) | Order-16 local Laurent jet (warmed Newton) | 0.770 / 0.398 |
+| `klein_quartic_gf16_construct` | Klein quartic over `GF(16)` ($g = 3$) | Field construction and maximal orders | 178.4 / 92.66 |
+| `gs96_gf4_h2_rr_8` | GS96 wild tower over `GF(4)` (height 2, $g = 3$) | Relative tower Riemann–Roch $L(8 P_\infty)$ ($\dim = 6$) | 2,319 / 1,217 |
 
-## Out-of-Tree Competitor Matrix
+Paired same-session interleaved comparison (`0.1.0` `0481ae5` → `#3` + ecosystem bumps, `Willow Cove / Golden Cove`, medians of 3 `--quick --noplot` rounds):
+
+| Benchmark | Base (µs) | After (µs) | Ratio (Base / After) | Notes |
+| --- | ---: | ---: | ---: | --- |
+| `hermitian_gf16_construct` | 239.0 / 128.1 | 202.9 / 109.4 | 1.18× / 1.17× | Faster via `gfm` 2.3.0 / `poly-ring` 2.5.0 / `polymat` 1.1.2 |
+| `hermitian_gf16_rr_20` | 1,371 / 735.3 | 181.5 / 95.66 | 7.56× / 7.69× | Local anchor valuation/lead + 1-vector `Ple` skip |
+| `hermitian_gf16_eval_plan_64pts` | 19.50 / 8.869 | 19.51 / 8.866 | 1.00× / 1.00× | Unchanged control |
+| `hermitian_gf16_newton_jet_16` | 0.758 / 0.377 | 0.770 / 0.398 | 0.98× / 0.95× | Slight regression (unchanged `funcfield` hot path; `poly-ring` 2.5.0 scalar `batch == 1` Horner) |
+| `klein_quartic_gf16_construct` | 231.0 / 120.6 | 178.4 / 92.66 | 1.29× / 1.30× | Faster via `gfm` 2.3.0 / `poly-ring` 2.5.0 / `polymat` 1.1.2 |
+| `gs96_gf4_h2_rr_8` | 31,233 / 16,985 | 2,319 / 1,217 | 13.47× / 13.95× | Flat `ExtLaurent` + memoized tower RR expansions |
+
+## Out-of-Tree Competitor Matrix (`0.1.0` Baseline)
 
 No direct pure non-copyleft Rust, C, C++, Julia, or Python competitor library
 was found covering general algebraic function fields over finite fields
@@ -75,13 +88,15 @@ exist anywhere in this repository (`U5`, `B4`).
 
 ## Unstable Cells
 
-All `funcfield` self-suite and competitor-harness cells had round-to-round
-min–max spread below 2.5% on both hosts. Three competitor cells marked `†`
-showed single-round GC spikes exceeding 20% spread across the 5 timed rounds
-despite inter-round garbage collection:
+All `funcfield` self-suite and competitor-harness cells except the Golden Cove
+`hermitian_gf16_newton_jet_16` candidate cell had round-to-round min–max spread
+below 2.5% on both hosts. Three competitor cells marked `†` showed single-round
+GC spikes exceeding 20% spread across the 5 timed rounds despite inter-round
+garbage collection:
 
 | Workload | Engine | Host | Min–Max (µs) | Note |
 | --- | --- | --- | --- | --- |
+| `hermitian_gf16_newton_jet_16` (`#3`) | `funcfield` | Golden Cove | 0.388–0.487 | Bimodal across 3 `--quick` rounds (0.387–0.480 across 5 1 s rounds vs 0.373–0.378 base) |
 | Hermitian construction | `Hecke.jl` | Golden Cove | 6,595–16,968 | Mid-round Julia GC pause during uncached field creation |
 | Hermitian $L(40 P_\infty)$ | `Hecke.jl` | Golden Cove | 700.7–1,182 | Mid-round Julia GC pause across 100 iterations |
 | Elliptic `GF(101)` construction | `SageMath` | Willow Cove / Golden Cove | 90,918–124,006 / 53,350–67,146 | Python GC during uncached ring/field construction |

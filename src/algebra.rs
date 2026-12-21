@@ -83,6 +83,21 @@ pub(crate) fn rref_rows<F: FieldBuffer>(
     if rows.is_empty() || cols == 0 {
         return Ok((Vec::new(), Vec::new()));
     }
+    if rows.len() == 1 {
+        let Some(piv) = rows[0].iter().position(|v| !v.is_zero()) else {
+            return Ok((Vec::new(), Vec::new()));
+        };
+        let inv = rows[0][piv].inv();
+        let mut row = rows[0].clone();
+        if !inv.is_one() {
+            for x in &mut row[piv..] {
+                if !x.is_zero() {
+                    *x = x.mul(inv);
+                }
+            }
+        }
+        return Ok((vec![row], vec![piv]));
+    }
     let m = matrix_from_rows(rows, cols)?;
     let ple = Ple::decompose(m);
     let rank = ple.rank();
@@ -111,6 +126,45 @@ pub(crate) fn rref_rows<F: FieldBuffer>(
     Ok((rref, pivots))
 }
 
+/// Solve `A * x = b` over `F` using a precomputed [`Ple`] decomposition,
+/// returning `Ok(None)` when inconsistent.
+pub(crate) fn solve_with_ple<F: FieldBuffer>(
+    ple: &Ple<F>,
+    rhs: &[Elem<F>],
+    scratch: &mut SolveScratch<F>,
+) -> Result<Option<Vec<Elem<F>>>, Error> {
+    let rows = ple.rows();
+    let cols = ple.cols();
+    debug_assert_eq!(rhs.len(), rows);
+    if rows == 0 {
+        return Ok(Some(vec![Elem::<F>::ZERO; cols]));
+    }
+    if cols == 0 {
+        return if rhs.iter().all(|v| v.is_zero()) {
+            Ok(Some(Vec::new()))
+        } else {
+            Ok(None)
+        };
+    }
+    let mut rhs_mat = Matrix::<F>::zeros(rows, 1)?;
+    for (r, &v) in rhs.iter().enumerate() {
+        if !v.is_zero() {
+            rhs_mat.set(r, 0, v);
+        }
+    }
+    let mut sol = Matrix::<F>::zeros(cols, 1)?;
+    match ple.solve_into(&rhs_mat, &mut sol, scratch) {
+        Ok(()) => {
+            let mut out = try_reserve_vec(cols, "linear solution")?;
+            for r in 0..cols {
+                out.push(sol.get(r, 0));
+            }
+            Ok(Some(out))
+        }
+        Err(_) => Ok(None),
+    }
+}
+
 /// Solve `A * x = b` over `F`, returning `Ok(None)` when inconsistent.
 pub(crate) fn solve_linear<F: FieldBuffer>(
     matrix: Matrix<F>,
@@ -130,22 +184,8 @@ pub(crate) fn solve_linear<F: FieldBuffer>(
         };
     }
     let ple = Ple::decompose(matrix);
-    let mut rhs_mat = Matrix::<F>::zeros(rows, 1)?;
-    for (r, &v) in rhs.iter().enumerate() {
-        rhs_mat.set(r, 0, v);
-    }
-    let mut sol = Matrix::<F>::zeros(cols, 1)?;
     let mut scratch = SolveScratch::<F>::new();
-    match ple.solve_into(&rhs_mat, &mut sol, &mut scratch) {
-        Ok(()) => {
-            let mut out = try_reserve_vec(cols, "linear solution")?;
-            for r in 0..cols {
-                out.push(sol.get(r, 0));
-            }
-            Ok(Some(out))
-        }
-        Err(_) => Ok(None),
-    }
+    solve_with_ple(&ple, rhs, &mut scratch)
 }
 
 /// Invert a nonsingular square `n x n` matrix over `F`, returning `Ok(None)`
@@ -681,4 +721,98 @@ pub(crate) fn poly_index_key<F: FieldBuffer>(p: &Polynomial<F>) -> Vec<u128> {
         return Vec::new();
     };
     (0..=deg).map(|i| p.coefficient(i).to_index()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use fgf::{FiniteField, binary};
+
+    use super::*;
+
+    type Gf4 = FiniteField<2, 2, binary::Polynomial<0b111>>;
+
+    #[test]
+    fn algebra_zero_dim_and_edge_paths() {
+        let m00 = Matrix::<Gf4>::zeros(2, 0).expect("2x0");
+        assert_eq!(right_kernel_vecs(m00).expect("ok").len(), 0);
+        assert_eq!(rref_rows::<Gf4>(&[], 2).expect("ok").0.len(), 0);
+        assert_eq!(
+            rref_rows(&[vec![Elem::<Gf4>::ZERO, Elem::<Gf4>::ZERO]], 2)
+                .expect("ok")
+                .0
+                .len(),
+            0
+        );
+        let mut scratch = SolveScratch::<Gf4>::new();
+        let ple_0c = Ple::decompose(Matrix::<Gf4>::zeros(0, 2).expect("0x2"));
+        assert_eq!(
+            solve_with_ple(&ple_0c, &[], &mut scratch)
+                .expect("ok")
+                .expect("some")
+                .len(),
+            2
+        );
+        let ple_20 = Ple::decompose(Matrix::<Gf4>::zeros(2, 0).expect("2x0"));
+        assert_eq!(
+            solve_with_ple(&ple_20, &[Elem::ZERO, Elem::ZERO], &mut scratch)
+                .expect("ok")
+                .expect("some")
+                .len(),
+            0
+        );
+        assert_eq!(
+            solve_with_ple(&ple_20, &[Elem::ONE, Elem::ZERO], &mut scratch).expect("ok"),
+            None
+        );
+        assert_eq!(
+            solve_linear(Matrix::<Gf4>::zeros(0, 2).expect("0x2"), &[])
+                .expect("ok")
+                .expect("some")
+                .len(),
+            2
+        );
+        assert_eq!(
+            solve_linear(
+                Matrix::<Gf4>::zeros(2, 0).expect("2x0"),
+                &[Elem::ZERO, Elem::ZERO]
+            )
+            .expect("ok")
+            .expect("some")
+            .len(),
+            0
+        );
+        assert_eq!(
+            solve_linear(
+                Matrix::<Gf4>::zeros(2, 0).expect("2x0"),
+                &[Elem::ONE, Elem::ZERO]
+            )
+            .expect("ok"),
+            None
+        );
+        assert!(
+            invert_square(Matrix::<Gf4>::zeros(0, 0).expect("0x0"))
+                .expect("ok")
+                .is_some()
+        );
+        assert!(
+            invert_square(Matrix::<Gf4>::zeros(2, 2).expect("2x2"))
+                .expect("ok")
+                .is_none()
+        );
+        let z02 = Matrix::<Gf4>::zeros(0, 2).expect("0x2");
+        let z20 = Matrix::<Gf4>::zeros(2, 0).expect("2x0");
+        assert_eq!(mat_mul(&z02, &z20).expect("ok").rows(), 0);
+        let id2 = Matrix::<Gf4>::identity(2).expect("id2");
+        assert_eq!(mat_pow(&id2, 0).expect("ok").get(0, 0), Elem::<Gf4>::ONE);
+        assert!(is_scalar_multiple::<Gf4>(&[Elem::ZERO], &[Elem::ZERO]));
+        assert_eq!(poly_index_key::<Gf4>(&Polynomial::zero()).len(), 0);
+        let alg0 = FiniteAlgebra::<Gf4> {
+            dim: 0,
+            one: Vec::new(),
+            mul_tables: Vec::new(),
+        };
+        assert_eq!(alg0.pow_vec(&[], 0).len(), 0);
+        assert_eq!(alg0.nilradical().expect("ok").len(), 0);
+        assert_eq!(alg0.split_into_fields().expect("ok").len(), 0);
+    }
 }

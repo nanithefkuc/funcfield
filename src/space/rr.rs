@@ -7,24 +7,27 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use fgf::{Elem, FieldBuffer, FieldElem};
-use gfm::dense::Matrix;
+use gfm::dense::{Matrix, Ple, SolveScratch};
 use poly_ring::poly::Polynomial;
 
-use crate::algebra::solve_linear;
+use crate::algebra::solve_with_ple;
 use crate::divisor::Divisor;
 use crate::error::Error;
 use crate::field::FunctionField;
 use crate::field::unified::FieldRep;
 use crate::function::rational::RationalFunction;
 use crate::function::simple::SimpleElement;
+use crate::function::unified::simple_to_order_omega;
 use crate::function::{Function, FunctionVal};
-use crate::geometry::{checked_mul, try_reserve_vec};
+use crate::geometry::{
+    checked_mul, divide_exact_checked, new_modulus_plan, plan_inv_checked, try_reserve_vec,
+};
 use crate::hess::{build_divisor_ideal, canonicalize_ambient_flag, hess_intersect, poly_lcm};
 use crate::identity::{FieldToken, SpaceToken, assert_same_field, assert_same_space};
-use crate::order::PrimeIdealData;
+use crate::order::{LocalPrimeCache, PrimeIdealData};
 use crate::params::Limits;
 use crate::place::place::PlaceBranch;
-use crate::place::{LocalParameter, Place, RationalPlace, Valuation};
+use crate::place::{LocalParameter, Place, RationalPlace};
 use crate::space::coords::Coordinates;
 use crate::space::eval::EvaluationPlan;
 use crate::space::jet_map::LocalJetMap;
@@ -47,8 +50,8 @@ pub struct RiemannRochSpace<F: FieldBuffer> {
     basis: Vec<Function<F>>,
     pole_orders: Vec<i64>,
     /// Precomputed ambient linear basis projection data for `coordinates_of`:
-    /// `(sub_denom, deg_stride, ambient_dim, basis_matrix)` where column `m`
-    /// is the flattened ambient vector of `basis[m]` over `sub_denom`.
+    /// `(sub_denom, deg_stride, ambient_dim, ple)` where column `m` of the
+    /// factored matrix is the flattened ambient vector of `basis[m]` over `sub_denom`.
     coord_solver: Option<CoordSolver<F>>,
 }
 
@@ -59,7 +62,7 @@ struct CoordSolver<F: FieldBuffer> {
     sub_denom: Polynomial<F>,
     deg_stride: usize,
     ambient_dim: usize,
-    basis_matrix: Matrix<F>,
+    ple: Ple<F>,
 }
 
 impl<F: FieldBuffer> fmt::Debug for RiemannRochSpace<F> {
@@ -208,97 +211,239 @@ impl<F: FieldBuffer> RiemannRochSpace<F> {
         // Compute leading-residue oracle at `anchor` for linear combinations of
         // `raw_funcs` using exact local expansions in kappa(anchor)((t_anchor))!
         let p_deg = anchor.degree();
-        let (canon_ambient, pole_orders, _raw_to_canon) = if let FieldRep::Tower(t) =
-            &field.inner.rep
-        {
-            // For every nonzero f in L(G), (f) + G >= 0 implies
-            // v_{P^*}(f) <= floor(deg(G) / deg(P^*)) - G_{P^*}, so pre-expanding
-            // `raw_funcs` ONCE at `anchor` up to `bound + 2` determines `(v, lead)`
-            // for EVERY nonzero linear combination directly without global
-            // uniformizer powering!
-            let deg_g = divisor.degree()?;
-            let p_deg_i64 = i64::try_from(p_deg).unwrap_or(1);
-            let max_val = deg_g.div_euclid(p_deg_i64) - divisor.coefficient(&anchor) + 4;
-            let raw_elems: Vec<crate::function::tower::TowerElement<F>> = raw_funcs
-                .iter()
-                .map(|f| {
-                    f.as_tower()
-                        .expect("tower field holds tower functions")
-                        .clone()
-                })
-                .collect();
-            let (plan, raw_series) =
-                eval_tower_elems_at_place(&t.steps, &anchor, &raw_elems, max_val)?;
-            canonicalize_ambient_flag(
-                &raw_ambient,
-                p_deg,
-                |comb: &[Elem<F>]| -> Result<ValLead<F>, Error> {
-                    let mut acc: Option<crate::tower_rr::ExtLaurent<F>> = None;
-                    for (ser, &c) in raw_series.iter().zip(comb.iter()) {
-                        if c.is_zero() {
-                            continue;
+        let (canon_ambient, pole_orders, _raw_to_canon) = match &field.inner.rep {
+            FieldRep::Tower(t) => {
+                // For every nonzero f in L(G), (f) + G >= 0 implies
+                // v_{P^*}(f) <= floor(deg(G) / deg(P^*)) - G_{P^*}, so pre-expanding
+                // `raw_funcs` ONCE at `anchor` up to `bound + 4` determines `(v, lead)`
+                // for EVERY nonzero linear combination directly without global
+                // uniformizer powering or intermediate ExtLaurent allocations!
+                let deg_g = divisor.degree()?;
+                let p_deg_i64 = i64::try_from(p_deg).unwrap_or(1);
+                let max_val = deg_g.div_euclid(p_deg_i64) - divisor.coefficient(&anchor) + 4;
+                let raw_elems: Vec<crate::function::tower::TowerElement<F>> = raw_funcs
+                    .iter()
+                    .map(|f| {
+                        f.as_tower()
+                            .expect("tower field holds tower functions")
+                            .clone()
+                    })
+                    .collect();
+                let (_plan, raw_series) =
+                    eval_tower_elems_at_place(&t.steps, &anchor, &raw_elems, max_val)?;
+                canonicalize_ambient_flag(
+                    &raw_ambient,
+                    p_deg,
+                    |comb: &[Elem<F>]| -> Result<ValLead<F>, Error> {
+                        let mut min_v = i64::MAX;
+                        let mut min_cut = i64::MAX;
+                        let mut any = false;
+                        for (ser, &c) in raw_series.iter().zip(comb.iter()) {
+                            if c.is_zero() {
+                                continue;
+                            }
+                            any = true;
+                            if !ser.is_zero_to_cutoff() {
+                                min_v = min_v.min(ser.val);
+                            }
+                            min_cut = min_cut.min(ser.cutoff);
                         }
-                        let c_ser = crate::tower_rr::ExtLaurent::base_scalar(c, ser.cutoff, &plan)?;
-                        let scaled = ser.mul(&c_ser, &plan)?;
-                        acc = Some(match acc {
-                            None => scaled,
-                            Some(prev) => prev.add(&scaled, &plan)?,
-                        });
-                    }
-                    let Some(sum_ser) = acc else {
-                        return Ok(None);
-                    };
-                    let Some(v) = sum_ser.valuation() else {
-                        return Ok(None);
-                    };
-                    let lead_poly = sum_ser.coeff(v);
-                    let mut lead = vec![Elem::<F>::ZERO; p_deg];
-                    for (r, slot) in lead.iter_mut().enumerate() {
-                        *slot = lead_poly.coefficient(r);
-                    }
-                    Ok(Some((v, lead)))
-                },
-            )?
-        } else {
-            let u_anchor = field.uniformizer(&anchor)?;
-            canonicalize_ambient_flag(
-                &raw_ambient,
-                p_deg,
-                |comb: &[Elem<F>]| -> Result<ValLead<F>, Error> {
-                    let mut acc = field.zero()?;
-                    for (f, &c) in raw_funcs.iter().zip(comb.iter()) {
-                        if !c.is_zero() {
-                            acc = acc.add(&f.scale(c))?;
+                        if !any || min_v >= min_cut {
+                            return Ok(None);
+                        }
+                        let mut lead = vec![Elem::<F>::ZERO; p_deg];
+                        for exp in min_v..min_cut {
+                            lead.fill(Elem::<F>::ZERO);
+                            let mut nz = false;
+                            for (ser, &c) in raw_series.iter().zip(comb.iter()) {
+                                if c.is_zero() || ser.is_zero_to_cutoff() {
+                                    continue;
+                                }
+                                if let Some(slice) = ser.coeff_slice(exp) {
+                                    for (dst, &v) in lead.iter_mut().zip(slice.iter()) {
+                                        if !v.is_zero() {
+                                            let next = dst.add(c.mul(v));
+                                            *dst = next;
+                                            if !next.is_zero() {
+                                                nz = true;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if nz && lead.iter().any(|x| !x.is_zero()) {
+                                return Ok(Some((exp, lead)));
+                            }
+                        }
+                        Ok(None)
+                    },
+                )?
+            }
+            FieldRep::Simple(s) => {
+                let PlaceBranch::Simple {
+                    is_infinite,
+                    prime_data,
+                    ..
+                } = &anchor.inner.branch
+                else {
+                    unreachable!("simple field anchor holds simple place");
+                };
+                let order = if *is_infinite {
+                    &s.infinite_order
+                } else {
+                    &s.finite_order
+                };
+                let mut raw_omega = try_reserve_vec(raw_funcs.len(), "simple anchor omega")?;
+                let mut common_den = Polynomial::one()?;
+                for f in raw_funcs {
+                    let elem = f.as_simple().expect("simple field holds simple functions");
+                    let (wn, wd) = simple_to_order_omega(s, elem, *is_infinite)?;
+                    common_den = poly_lcm(&common_den, &wd)?;
+                    raw_omega.push((wn, wd));
+                }
+                let mut w_cleared = try_reserve_vec(raw_omega.len(), "simple anchor cleared")?;
+                for (wn, wd) in &raw_omega {
+                    let mult = divide_exact_checked(&common_den, wd, "simple anchor denom")?;
+                    let mut row = try_reserve_vec(order.degree(), "simple anchor row")?;
+                    for p in wn {
+                        if p.is_zero() || mult.is_one() {
+                            row.push(p.clone());
+                        } else {
+                            row.push(p.multiply(&mult)?);
                         }
                     }
-                    if acc.is_zero() {
-                        return Ok(None);
-                    }
-                    let Valuation::Finite(v) = acc.valuation(&anchor)? else {
-                        return Ok(None);
-                    };
-                    // Leading residue = (acc * t^{-v})(anchor) in kappa(anchor) ~= Fq^{p_deg}.
-                    let shifted = if v == 0 {
-                        acc
+                    w_cleared.push(row);
+                }
+                let mut cache = LocalPrimeCache::new(order, prime_data, &common_den)?;
+                let n = order.degree();
+                canonicalize_ambient_flag(
+                    &raw_ambient,
+                    p_deg,
+                    |comb: &[Elem<F>]| -> Result<ValLead<F>, Error> {
+                        let mut acc = vec![Polynomial::zero(); n];
+                        let mut any = false;
+                        for (row, &c) in w_cleared.iter().zip(comb.iter()) {
+                            if c.is_zero() {
+                                continue;
+                            }
+                            if any {
+                                for (dst, src) in acc.iter_mut().zip(row.iter()) {
+                                    if !src.is_zero() {
+                                        if c.is_one() {
+                                            dst.add_assign(src)?;
+                                        } else {
+                                            dst.add_assign(&src.scaled(c))?;
+                                        }
+                                    }
+                                }
+                            } else {
+                                for (dst, src) in acc.iter_mut().zip(row.iter()) {
+                                    if !src.is_zero() {
+                                        *dst = if c.is_one() {
+                                            src.clone()
+                                        } else {
+                                            src.scaled(c)
+                                        };
+                                    }
+                                }
+                                any = true;
+                            }
+                        }
+                        if !any {
+                            return Ok(None);
+                        }
+                        cache.valuation_and_lead(order, prime_data, &acc)
+                    },
+                )?
+            }
+            FieldRep::Rational(_) => {
+                let PlaceBranch::Rational { base_prime } = &anchor.inner.branch else {
+                    unreachable!("rational field anchor holds rational place");
+                };
+                let mut common_den = Polynomial::one()?;
+                for f in raw_funcs {
+                    let rf = f
+                        .as_rational()
+                        .expect("rational field holds rational functions");
+                    common_den = poly_lcm(&common_den, rf.denominator())?;
+                }
+                let mut cleared = try_reserve_vec(raw_funcs.len(), "rational anchor cleared")?;
+                for f in raw_funcs {
+                    let rf = f
+                        .as_rational()
+                        .expect("rational field holds rational functions");
+                    if rf.is_zero() {
+                        cleared.push(Polynomial::zero());
                     } else {
-                        let t_pow = u_anchor.pow(-v)?;
-                        acc.mul(&t_pow)?
-                    };
-                    let res_poly = match shifted.evaluate(&anchor)? {
-                        crate::place::PlaceValue::Finite(r) => r.as_polynomial().clone(),
-                        crate::place::PlaceValue::Pole => {
-                            return Err(Error::GeometryOverflow {
-                                resource: "unexpected pole after uniformizer shift",
-                            });
-                        }
-                    };
-                    let mut lead = vec![Elem::<F>::ZERO; p_deg];
-                    for (r, slot) in lead.iter_mut().enumerate() {
-                        *slot = res_poly.coefficient(r);
+                        let mult = divide_exact_checked(
+                            &common_den,
+                            rf.denominator(),
+                            "rational anchor denom",
+                        )?;
+                        cleared.push(rf.numerator().multiply(&mult)?);
                     }
-                    Ok(Some((v, lead)))
-                },
-            )?
+                }
+                let den_deg = i64::try_from(common_den.degree().unwrap_or(0)).unwrap_or(0);
+                let finite_ctx = match base_prime {
+                    None => None,
+                    Some(p) => {
+                        let vd = crate::function::rational::poly_prime_valuation(&common_den, p)?;
+                        let vd_u = usize::try_from(vd).unwrap_or(0);
+                        let d_coprime = if vd_u == 0 {
+                            common_den.clone()
+                        } else {
+                            let p_pow = crate::order::poly_pow(p, vd_u)?;
+                            divide_exact_checked(&common_den, &p_pow, "rational anchor coprime")?
+                        };
+                        let p_plan = new_modulus_plan(p, "rational anchor prime")?;
+                        let d_res = p_plan.reduce(&d_coprime)?;
+                        let d_inv = plan_inv_checked(&p_plan, &d_res)?;
+                        Some((p, vd, p_plan, d_inv))
+                    }
+                };
+                canonicalize_ambient_flag(
+                    &raw_ambient,
+                    p_deg,
+                    |comb: &[Elem<F>]| -> Result<ValLead<F>, Error> {
+                        let mut acc = Polynomial::zero();
+                        for (poly, &c) in cleared.iter().zip(comb.iter()) {
+                            if !c.is_zero() && !poly.is_zero() {
+                                if c.is_one() {
+                                    acc.add_assign(poly)?;
+                                } else {
+                                    acc.add_assign(&poly.scaled(c))?;
+                                }
+                            }
+                        }
+                        if acc.is_zero() {
+                            return Ok(None);
+                        }
+                        match &finite_ctx {
+                            None => {
+                                let nd = i64::try_from(acc.degree().expect("nonzero")).unwrap_or(0);
+                                let lc = acc.leading_coefficient().expect("nonzero");
+                                Ok(Some((den_deg - nd, vec![lc])))
+                            }
+                            Some((p, vd, p_plan, d_inv)) => {
+                                let vn = crate::function::rational::poly_prime_valuation(&acc, p)?;
+                                let vn_u = usize::try_from(vn).unwrap_or(0);
+                                let n_coprime = if vn_u == 0 {
+                                    acc
+                                } else {
+                                    let p_pow = crate::order::poly_pow(p, vn_u)?;
+                                    divide_exact_checked(&acc, &p_pow, "rational anchor strip")?
+                                };
+                                let lead_res = p_plan.multiply(&n_coprime, d_inv)?;
+                                let mut lead = vec![Elem::<F>::ZERO; p_deg];
+                                for (r, slot) in lead.iter_mut().enumerate() {
+                                    *slot = lead_res.coefficient(r);
+                                }
+                                Ok(Some((vn - vd, lead)))
+                            }
+                        }
+                    },
+                )?
+            }
         };
 
         let mut basis = try_reserve_vec(canon_ambient.len(), "canonical RR basis")?;
@@ -484,7 +629,8 @@ impl<F: FieldBuffer> RiemannRochSpace<F> {
                 }
             }
         }
-        let Some(sol) = solve_linear(solver.basis_matrix.clone(), &rhs)? else {
+        let mut scratch = SolveScratch::<F>::new();
+        let Some(sol) = solve_with_ple(&solver.ple, &rhs, &mut scratch)? else {
             return Ok(None);
         };
         Ok(Some(Coordinates::new(self.space_token.clone(), sol)))
@@ -594,10 +740,11 @@ fn build_coord_solver<F: FieldBuffer>(
             }
         }
     }
+    let ple = Ple::decompose(basis_matrix);
     Ok(CoordSolver {
         sub_denom,
         deg_stride,
         ambient_dim,
-        basis_matrix,
+        ple,
     })
 }
