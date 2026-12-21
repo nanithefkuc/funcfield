@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
 ### Changed
 
 - Replaced global `u_anchor.pow(-v)` multiplication in simple-extension and
@@ -21,9 +23,9 @@ and [Semantic Versioning](https://semver.org/).
   base-rational evaluations, and cached split fibres, trace-dual bases, and
   generator expansions across recursive tower Riemann–Roch levels.
   ([#3](https://github.com/nanithefkuc/funcfield/issues/3))
-- Updated the `order-domain` git tag dependency to `v0.1.1` and refreshed
-  `Cargo.lock` to pick up `fgf` 4.5.1, `gfm` 2.3.0, `poly-ring` 2.5.0,
-  `polymat` 1.1.2, and `butterfly-fft` 2.1.0.
+- Switched `order-domain` from a git tag dependency to crates.io version
+  `0.1.1` and refreshed `Cargo.lock` to pick up `fgf` 4.5.1, `gfm` 2.3.0,
+  `poly-ring` 2.5.0, `polymat` 1.1.2, and `butterfly-fft` 2.1.0.
   ([#3](https://github.com/nanithefkuc/funcfield/issues/3))
 
 ## [0.1.0] - 2026-12-20
