@@ -950,6 +950,7 @@ impl<F: FieldBuffer> Order<F> {
 
     /// Exact valuation `v_P(w_num / w_den)` in `omega`-coordinates (`Ok(None)`
     /// for zero).
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn valuation_omega(
         &self,
         prime_data: &PrimeIdealData<F>,
@@ -960,14 +961,23 @@ impl<F: FieldBuffer> Order<F> {
             return Ok(None);
         }
         let p = &prime_data.base_prime;
+        let is_var = is_variable_poly(p);
         let e = to_i64_checked(prime_data.ramification_index, "ramification index")?;
 
         // Strip common p-powers from w_num and w_den.
-        let vd = poly_prime_valuation(w_den, p)?;
+        let vd = if is_var {
+            poly_var_valuation(w_den)
+        } else {
+            poly_prime_valuation(w_den, p)?
+        };
         let mut min_vn = i64::MAX;
         for entry in w_num {
             if !entry.is_zero() {
-                let v = poly_prime_valuation(entry, p)?;
+                let v = if is_var {
+                    poly_var_valuation(entry)
+                } else {
+                    poly_prime_valuation(entry, p)?
+                };
                 min_vn = min_vn.min(v);
                 if min_vn == 0 {
                     break;
@@ -980,45 +990,73 @@ impl<F: FieldBuffer> Order<F> {
                 resource: "valuation scaling",
             })?;
 
-        let p_pow = poly_pow(p, usize::try_from(min_vn).unwrap_or(0))?;
-        let mut z = try_reserve_vec(self.degree(), "valuation numerator")?;
-        for entry in w_num {
-            if entry.is_zero() || min_vn == 0 {
-                z.push(entry.clone());
-            } else {
-                z.push(divide_exact_checked(entry, &p_pow, "valuation strip")?);
+        let min_vn_u = usize::try_from(min_vn).unwrap_or(0);
+        let z = if is_var {
+            shift_poly_vec_down(w_num, min_vn_u)?
+        } else {
+            let p_pow = poly_pow(p, min_vn_u)?;
+            let mut out = try_reserve_vec(self.degree(), "valuation numerator")?;
+            for entry in w_num {
+                if entry.is_zero() || min_vn_u == 0 {
+                    out.push(entry.clone());
+                } else {
+                    out.push(divide_exact_checked(entry, &p_pow, "valuation strip")?);
+                }
             }
-        }
+            out
+        };
 
         // Count how many times multiplying by beta_P = cohen_num / p stays in O,
         // using adaptive p^M precision to prevent degree blowup.
         let mut prec = 8_usize;
         loop {
-            let p_mod = poly_pow(p, prec)?;
-            let mod_plan = new_modulus_plan(&p_mod, "p-adic valuation modulus")?;
-            let mut cur = try_reserve_vec(self.degree(), "p-adic cur")?;
-            for poly in &z {
-                cur.push(mod_plan.reduce(poly)?);
-            }
             let max_steps = prec - 1;
             let mut v_extra = 0_i64;
             let mut completed = false;
-            for _ in 0..max_steps {
-                let prod = self.mul_omega(&prime_data.cohen_num, &cur)?;
-                if let Some(div) = divide_poly_vec_exact(&prod, p) {
-                    v_extra = v_extra.checked_add(1).ok_or(Error::GeometryOverflow {
-                        resource: "valuation count",
-                    })?;
-                    // Reduce mod p^{prec - steps} (even reducing mod p^prec keeps
-                    // exactness up to step max_steps because every division drops
-                    // precision by at most 1).
-                    cur = div;
-                    for entry in &mut cur {
-                        *entry = mod_plan.reduce(entry)?;
+            if is_var {
+                let mut cur = z.clone();
+                for entry in &mut cur {
+                    entry.truncate(prec);
+                }
+                for _ in 0..max_steps {
+                    let prod = self.mul_omega(&prime_data.cohen_num, &cur)?;
+                    if let Some(mut div) = divide_poly_vec_exact_var(&prod) {
+                        v_extra = v_extra.checked_add(1).ok_or(Error::GeometryOverflow {
+                            resource: "valuation count",
+                        })?;
+                        for entry in &mut div {
+                            entry.truncate(prec);
+                        }
+                        cur = div;
+                    } else {
+                        completed = true;
+                        break;
                     }
-                } else {
-                    completed = true;
-                    break;
+                }
+            } else {
+                let p_mod = poly_pow(p, prec)?;
+                let mod_plan = new_modulus_plan(&p_mod, "p-adic valuation modulus")?;
+                let mut cur = try_reserve_vec(self.degree(), "p-adic cur")?;
+                for poly in &z {
+                    cur.push(mod_plan.reduce(poly)?);
+                }
+                for _ in 0..max_steps {
+                    let prod = self.mul_omega(&prime_data.cohen_num, &cur)?;
+                    if let Some(div) = divide_poly_vec_exact(&prod, p) {
+                        v_extra = v_extra.checked_add(1).ok_or(Error::GeometryOverflow {
+                            resource: "valuation count",
+                        })?;
+                        // Reduce mod p^{prec - steps} (even reducing mod p^prec keeps
+                        // exactness up to step max_steps because every division drops
+                        // precision by at most 1).
+                        cur = div;
+                        for entry in &mut cur {
+                            *entry = mod_plan.reduce(entry)?;
+                        }
+                    } else {
+                        completed = true;
+                        break;
+                    }
                 }
             }
             if completed {
@@ -1706,6 +1744,272 @@ pub(crate) fn lift_quotient_vec<F: FieldBuffer>(
         out.push(Polynomial::from_coefficients(&v[i * dp..(i + 1) * dp])?);
     }
     Ok(out)
+}
+
+/// Cached `p^prec` modulus plans and unit-scale residues for evaluating
+/// `(v_P(z), (z * beta_P^{v_P(z)})(P))` in a single local Cohen-multiplier pass
+/// without global uniformizer powering.
+pub(crate) struct LocalPrimeCache<F: FieldBuffer> {
+    is_var: bool,
+    plans: Vec<(usize, ModulusPlan<F>)>,
+    p_plan: ModulusPlan<F>,
+    res_plan: ModulusPlan<F>,
+    common_vd: i64,
+    d_coprime_inv: Polynomial<F>,
+    unit_scale: Polynomial<F>,
+    unit_scale_inv: Polynomial<F>,
+}
+
+type ValLead<F> = Option<(i64, Vec<Elem<F>>)>;
+
+impl<F: FieldBuffer> LocalPrimeCache<F> {
+    pub(crate) fn new(
+        order: &Order<F>,
+        prime_data: &PrimeIdealData<F>,
+        common_den: &Polynomial<F>,
+    ) -> Result<Self, Error> {
+        let p = &prime_data.base_prime;
+        let is_var = is_variable_poly(p);
+        let dp = p.degree().expect("prime has positive degree");
+        let p_plan = new_modulus_plan(p, "invalid base prime")?;
+        let res_plan = new_modulus_plan(&prime_data.residue_modulus, "invalid residue modulus")?;
+        let common_vd = if is_var {
+            poly_var_valuation(common_den)
+        } else {
+            poly_prime_valuation(common_den, p)?
+        };
+        let vd_u = usize::try_from(common_vd).unwrap_or(0);
+        let d_coprime = if vd_u == 0 {
+            common_den.clone()
+        } else if is_var {
+            shift_poly_down(common_den, vd_u)
+        } else {
+            let p_pow = poly_pow(p, vd_u)?;
+            divide_exact_checked(common_den, &p_pow, "anchor coprime denominator")?
+        };
+        let mut d_in_omega = try_reserve_vec(order.degree(), "anchor denom in omega")?;
+        for c in &order.one_in_omega {
+            d_in_omega.push(c.multiply(&d_coprime)?);
+        }
+        let d_vec = order.omega_to_quotient_vec(&d_in_omega, dp, &p_plan)?;
+        let d_res = apply_reduction_map(&prime_data.reduction_map, &d_vec)?;
+        let d_coprime_inv = plan_inv_checked(&res_plan, &d_res)?;
+        let unit_scale = res_plan.reduce(&prime_data.unit_scale_residue)?;
+        let unit_scale_inv = plan_inv_checked(&res_plan, &unit_scale)?;
+        Ok(Self {
+            is_var,
+            plans: Vec::new(),
+            p_plan,
+            res_plan,
+            common_vd,
+            d_coprime_inv,
+            unit_scale,
+            unit_scale_inv,
+        })
+    }
+
+    /// Compute `(v_P(w_num / common_den), lead_vec)` in `kappa(P)` with respect
+    /// to the local uniformizer `pi = beta_P^{-1}`, returning `Ok(None)` if
+    /// `w_num == 0`.
+    ///
+    /// Because `s_P = (beta_P^e * p)(P)` is a unit in `kappa(P)^times`,
+    /// scaling `cur_{v_extra}(P) / d_coprime(P)` by `s_P^{min_vn - common_vd}`
+    /// yields `(z * beta_P^{v_P(z)})(P)` exactly for every valuation `v_P(z)`.
+    #[allow(clippy::too_many_lines)]
+    pub(crate) fn valuation_and_lead(
+        &mut self,
+        order: &Order<F>,
+        prime_data: &PrimeIdealData<F>,
+        w_num: &[Polynomial<F>],
+    ) -> Result<ValLead<F>, Error> {
+        if w_num.iter().all(Polynomial::is_zero) {
+            return Ok(None);
+        }
+        let p = &prime_data.base_prime;
+        let dp = p.degree().expect("prime has positive degree");
+        let e = to_i64_checked(prime_data.ramification_index, "ramification index")?;
+
+        let mut min_vn = i64::MAX;
+        for entry in w_num {
+            if !entry.is_zero() {
+                let v = if self.is_var {
+                    poly_var_valuation(entry)
+                } else {
+                    poly_prime_valuation(entry, p)?
+                };
+                min_vn = min_vn.min(v);
+                if min_vn == 0 {
+                    break;
+                }
+            }
+        }
+        let base_v = (min_vn - self.common_vd)
+            .checked_mul(e)
+            .ok_or(Error::GeometryOverflow {
+                resource: "valuation scaling",
+            })?;
+
+        let min_vn_u = usize::try_from(min_vn).unwrap_or(0);
+        let z = if self.is_var {
+            shift_poly_vec_down(w_num, min_vn_u)?
+        } else {
+            let p_pow = poly_pow(p, min_vn_u)?;
+            let mut out = try_reserve_vec(order.degree(), "valuation numerator")?;
+            for entry in w_num {
+                if entry.is_zero() || min_vn_u == 0 {
+                    out.push(entry.clone());
+                } else {
+                    out.push(divide_exact_checked(entry, &p_pow, "valuation strip")?);
+                }
+            }
+            out
+        };
+
+        let mut prec = 8_usize;
+        let (v_extra, unit_cur) = loop {
+            let max_steps = prec - 1;
+            let mut v_extra = 0_i64;
+            let mut completed = false;
+            let cur_out = if self.is_var {
+                let mut cur = z.clone();
+                for entry in &mut cur {
+                    entry.truncate(prec);
+                }
+                for _ in 0..max_steps {
+                    let prod = order.mul_omega(&prime_data.cohen_num, &cur)?;
+                    if let Some(mut div) = divide_poly_vec_exact_var(&prod) {
+                        v_extra = v_extra.checked_add(1).ok_or(Error::GeometryOverflow {
+                            resource: "valuation count",
+                        })?;
+                        for entry in &mut div {
+                            entry.truncate(prec);
+                        }
+                        cur = div;
+                    } else {
+                        completed = true;
+                        break;
+                    }
+                }
+                cur
+            } else {
+                let pos = if let Some(idx) = self.plans.iter().position(|(k, _)| *k == prec) {
+                    idx
+                } else {
+                    let p_mod = poly_pow(p, prec)?;
+                    let plan = new_modulus_plan(&p_mod, "p-adic valuation modulus")?;
+                    self.plans.push((prec, plan));
+                    self.plans.len() - 1
+                };
+                let mod_plan = &self.plans[pos].1;
+                let mut cur = try_reserve_vec(order.degree(), "p-adic cur")?;
+                for poly in &z {
+                    cur.push(mod_plan.reduce(poly)?);
+                }
+                for _ in 0..max_steps {
+                    let prod = order.mul_omega(&prime_data.cohen_num, &cur)?;
+                    if let Some(div) = divide_poly_vec_exact(&prod, p) {
+                        v_extra = v_extra.checked_add(1).ok_or(Error::GeometryOverflow {
+                            resource: "valuation count",
+                        })?;
+                        cur = div;
+                        for entry in &mut cur {
+                            *entry = mod_plan.reduce(entry)?;
+                        }
+                    } else {
+                        completed = true;
+                        break;
+                    }
+                }
+                cur
+            };
+            if completed {
+                break (v_extra, cur_out);
+            }
+            prec = checked_mul(prec, 2, "p-adic valuation precision")?;
+        };
+
+        let total_v = base_v.checked_add(v_extra).ok_or(Error::GeometryOverflow {
+            resource: "total valuation",
+        })?;
+        let cur_vec = order.omega_to_quotient_vec(&unit_cur, dp, &self.p_plan)?;
+        let mut lead_res = apply_reduction_map(&prime_data.reduction_map, &cur_vec)?;
+        lead_res = self.res_plan.multiply(&lead_res, &self.d_coprime_inv)?;
+        let shift = min_vn - self.common_vd;
+        if shift > 0 {
+            let pow = self
+                .res_plan
+                .pow(&self.unit_scale, u128::from(shift.unsigned_abs()))?;
+            lead_res = self.res_plan.multiply(&lead_res, &pow)?;
+        } else if shift < 0 {
+            let pow = self
+                .res_plan
+                .pow(&self.unit_scale_inv, u128::from(shift.unsigned_abs()))?;
+            lead_res = self.res_plan.multiply(&lead_res, &pow)?;
+        }
+        debug_assert!(!lead_res.is_zero());
+        let p_deg = prime_data.total_degree;
+        let mut lead = vec![Elem::<F>::ZERO; p_deg];
+        for (r, slot) in lead.iter_mut().enumerate() {
+            *slot = lead_res.coefficient(r);
+        }
+        Ok(Some((total_v, lead)))
+    }
+}
+
+#[inline]
+fn is_variable_poly<F: FieldBuffer>(p: &Polynomial<F>) -> bool {
+    p.degree() == Some(1) && p.coefficient(0).is_zero()
+}
+
+/// Exact `t`-adic valuation of a nonzero polynomial `a` (for prime `p(t) = t`).
+#[inline]
+fn poly_var_valuation<F: FieldBuffer>(a: &Polynomial<F>) -> i64 {
+    let count = a.coefficient_count();
+    for k in 0..count {
+        if !a.coefficient(k).is_zero() {
+            return i64::try_from(k).unwrap_or(0);
+        }
+    }
+    0
+}
+
+fn shift_poly_down<F: FieldBuffer>(poly: &Polynomial<F>, shift: usize) -> Polynomial<F> {
+    if shift == 0 || poly.is_zero() {
+        return poly.clone();
+    }
+    let drop_bytes = shift * F::BYTES;
+    let packed = poly.as_packed();
+    if drop_bytes >= packed.len() {
+        return Polynomial::zero();
+    }
+    Polynomial::from_packed(packed[drop_bytes..].to_vec())
+        .expect("packed slice stays coefficient-aligned")
+}
+
+fn shift_poly_vec_down<F: FieldBuffer>(
+    vec: &[Polynomial<F>],
+    shift: usize,
+) -> Result<Vec<Polynomial<F>>, Error> {
+    let mut out = try_reserve_vec(vec.len(), "shift poly vec")?;
+    for p in vec {
+        out.push(shift_poly_down(p, shift));
+    }
+    Ok(out)
+}
+
+/// Divide every polynomial in `vec` by `t`, returning `None` if any constant
+/// term is nonzero.
+fn divide_poly_vec_exact_var<F: FieldBuffer>(vec: &[Polynomial<F>]) -> Option<Vec<Polynomial<F>>> {
+    for entry in vec {
+        if !entry.is_zero() && !entry.coefficient(0).is_zero() {
+            return None;
+        }
+    }
+    let mut out = Vec::with_capacity(vec.len());
+    for entry in vec {
+        out.push(shift_poly_down(entry, 1));
+    }
+    Some(out)
 }
 
 /// Divide every polynomial in `vec` by `divisor`, returning `None` if any

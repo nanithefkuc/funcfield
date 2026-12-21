@@ -53,7 +53,7 @@ fgf = { version = "4.5.0", default-features = false, features = ["alloc"] }
 gfm = { version = "2.2.4", default-features = false }
 poly-ring = { version = "2.4.0", default-features = false }
 polymat = { version = "1.1.1", default-features = false }
-order-domain = { git = "https://github.com/nanithefkuc/order-domain", tag = "v0.1.0", default-features = false }
+order-domain = { git = "https://github.com/nanithefkuc/order-domain", tag = "v0.1.1", default-features = false }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
