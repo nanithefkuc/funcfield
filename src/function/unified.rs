@@ -898,12 +898,28 @@ impl<F: FieldBuffer> Function<F> {
             }
         }
 
-        let need_prec = if cutoff >= 0 {
-            usize::try_from(cutoff).unwrap_or(0) + max_den_deg
-        } else {
-            max_den_deg
-        };
-        let work_prec = need_prec.max(1);
+        // Pass 1 requires `max_den_deg + 1` coefficients so `den(alpha + T)`
+        // never misses its leading `T^{max_den_deg}` term (e.g., `(x - alpha)^d`
+        // when `cutoff <= 0`). Pass 2 requires `vd + eff_len = 2 * vd + cutoff <=
+        // 2 * max_den_deg + cutoff` coefficients for series inversion.
+        let min_den_prec = max_den_deg.checked_add(1).ok_or(Error::GeometryOverflow {
+            resource: "newton denominator scan precision",
+        })?;
+        let two_den = checked_mul(2, max_den_deg, "newton series inversion precision")?;
+        let inv_prec = i128::try_from(two_den)
+            .ok()
+            .and_then(|v| v.checked_add(i128::from(cutoff)))
+            .and_then(|v| {
+                if v <= 0 {
+                    Some(0_usize)
+                } else {
+                    usize::try_from(v).ok()
+                }
+            })
+            .ok_or(Error::GeometryOverflow {
+                resource: "newton expansion precision",
+            })?;
+        let work_prec = min_den_prec.max(inv_prec).max(1);
 
         match (&self.field.rep, y_anchor) {
             (FieldRep::Rational(_), None) => {
@@ -1109,8 +1125,8 @@ impl<F: FieldBuffer> Function<F> {
             let start = ser.val;
             let span = to_usize_checked(cutoff - start, "general expansion span")?;
             let mut out = vec![Elem::<F>::ZERO; span];
-            for (k, c) in ser.coeffs.iter().take(span).enumerate() {
-                out[k] = c.coefficient(0);
+            for (k, slot) in out.iter_mut().enumerate().take(ser.term_count()) {
+                *slot = ser.coeff_elem_at_idx(k, 0);
             }
             return Ok((start, out));
         }
@@ -1145,8 +1161,8 @@ impl<F: FieldBuffer> Function<F> {
         let start = composed.val;
         let span = to_usize_checked(cutoff - start, "custom param expansion span")?;
         let mut out = vec![Elem::<F>::ZERO; span];
-        for (k, c) in composed.coeffs.iter().take(span).enumerate() {
-            out[k] = c.coefficient(0);
+        for (k, slot) in out.iter_mut().enumerate().take(composed.term_count()) {
+            *slot = composed.coeff_elem_at_idx(k, 0);
         }
         Ok((start, out))
     }
@@ -1164,8 +1180,9 @@ impl<F: FieldBuffer> Function<F> {
             place.residue_field().modulus(),
             "invalid residue field modulus",
         )?;
+        let res_deg = plan.modulus().degree().unwrap_or(1);
         if self.is_zero() {
-            return Ok((plan, ExtLaurent::zero(cutoff)));
+            return Ok((plan, ExtLaurent::zero(cutoff, res_deg)));
         }
 
         match (&self.field.rep, &self.val, &place.inner.branch) {
@@ -1175,21 +1192,21 @@ impl<F: FieldBuffer> Function<F> {
                 PlaceBranch::Rational { base_prime },
             ) => {
                 let v0 = match self.valuation(place)? {
-                    Valuation::Infinity => return Ok((plan, ExtLaurent::zero(cutoff))),
+                    Valuation::Infinity => return Ok((plan, ExtLaurent::zero(cutoff, res_deg))),
                     Valuation::Finite(v) => v,
                 };
                 if v0 >= cutoff {
-                    return Ok((plan, ExtLaurent::zero(cutoff)));
+                    return Ok((plan, ExtLaurent::zero(cutoff, res_deg)));
                 }
                 let span = usize::try_from(cutoff - v0).unwrap_or(1) + 4;
                 let x_ser = match base_prime {
-                    None => ExtLaurent::t_power(-1, i64::try_from(span + 4).unwrap_or(8))?,
+                    None => ExtLaurent::t_power(-1, i64::try_from(span + 4).unwrap_or(8), res_deg),
                     Some(p) if p.degree() == Some(1) => {
                         let alpha = p.coefficient(0).neg();
                         ExtLaurent::from_shifted(
                             0,
                             i64::try_from(span + 4).unwrap_or(8),
-                            vec![Polynomial::constant(alpha)?, Polynomial::one()?],
+                            &[Polynomial::constant(alpha)?, Polynomial::one()?],
                             &plan,
                         )?
                     }
@@ -1215,11 +1232,11 @@ impl<F: FieldBuffer> Function<F> {
                 },
             ) => {
                 let v0 = match self.valuation(place)? {
-                    Valuation::Infinity => return Ok((plan, ExtLaurent::zero(cutoff))),
+                    Valuation::Infinity => return Ok((plan, ExtLaurent::zero(cutoff, res_deg))),
                     Valuation::Finite(v) => v,
                 };
                 if v0 >= cutoff {
-                    return Ok((plan, ExtLaurent::zero(cutoff)));
+                    return Ok((plan, ExtLaurent::zero(cutoff, res_deg)));
                 }
                 let span = to_usize_checked(cutoff - v0, "simple expansion span")?;
                 let order = if *is_infinite {
@@ -1230,16 +1247,16 @@ impl<F: FieldBuffer> Function<F> {
                 let (w_num, w_den) = simple_to_order_omega(s, a, *is_infinite)?;
                 let coeffs =
                     peel_simple_laurent_series(order, prime_data, &w_num, &w_den, v0, span, &plan)?;
-                let ser = ExtLaurent::from_shifted(v0, cutoff, coeffs, &plan)?;
+                let ser = ExtLaurent::from_shifted(v0, cutoff, &coeffs, &plan)?;
                 Ok((plan, ser))
             }
             (FieldRep::Tower(t), FunctionVal::Tower(a), PlaceBranch::Tower { .. }) => {
                 let v0 = match self.valuation(place)? {
-                    Valuation::Infinity => return Ok((plan, ExtLaurent::zero(cutoff))),
+                    Valuation::Infinity => return Ok((plan, ExtLaurent::zero(cutoff, res_deg))),
                     Valuation::Finite(v) => v,
                 };
                 if v0 >= cutoff {
-                    return Ok((plan, ExtLaurent::zero(cutoff)));
+                    return Ok((plan, ExtLaurent::zero(cutoff, res_deg)));
                 }
                 let (t_plan, batch) = eval_tower_elems_at_place(
                     &t.steps,
@@ -1771,8 +1788,9 @@ fn revert_unit_series<F: FieldBuffer>(
     let c1 = u.coeff(1);
     let inv_c1 = plan_inv_checked(plan, &c1)?;
     let du = u.formal_derivative(plan)?;
-    let u_var = ExtLaurent::t_power(1, cutoff)?;
-    let mut t = ExtLaurent::constant(&inv_c1, cutoff, plan)?.mul(&u_var, plan)?;
+    let res_deg = plan.modulus().degree().unwrap_or(1);
+    let u_var = ExtLaurent::t_power(1, cutoff, res_deg);
+    let mut t = ExtLaurent::monomial(&inv_c1, 1, cutoff, plan)?;
     let mut cur = 1_usize;
     while cur < prec {
         let u_of_t = compose_series(u, &t, cutoff, plan)?;
@@ -1796,7 +1814,8 @@ fn lift_base_prime_series<F: FieldBuffer>(
 ) -> Result<ExtLaurent<F>, Error> {
     let cutoff = i64::try_from(prec.max(2)).unwrap_or(8);
     let dp = p.formal_derivative()?;
-    let t_ser = ExtLaurent::t_power(1, cutoff)?;
+    let res_deg = plan.modulus().degree().unwrap_or(1);
+    let t_ser = ExtLaurent::t_power(1, cutoff, res_deg);
     let mut x = ExtLaurent::constant(theta, cutoff, plan)?;
     let mut cur = 1_usize;
     while cur < prec {

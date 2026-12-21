@@ -346,3 +346,145 @@ fn divisor_arithmetic_and_non_panicking_predicates() {
     assert_eq!(d1.add(&d2).expect("add").coefficient(&p0), 2);
     assert_eq!(d1.sub(&d1).expect("sub"), f1.zero_divisor());
 }
+
+#[test]
+fn newton_expand_window_handles_negative_and_zero_cutoffs_with_poles() {
+    use funcfield::curves::hermitian;
+    use funcfield::place::{ExpansionWorkspace, LaurentJet};
+
+    type Fp7 = FiniteField<7, 1, Residue>;
+
+    let limits = Limits::default();
+
+    // 1. RationalField: pure power denominator f = 1 / (x - alpha)^6 + 4 / (x - alpha)^2
+    //    + 1 / ((x - alpha)^5 * (x - beta)) over GF(7), expanded at P = (alpha) with
+    //    purely negative cutoffs and cutoff == 0.
+    let rf7 = RationalField::<Fp7>::new().expect("P^1 F7");
+    let f7 = FunctionField::from(rf7.clone());
+    let alpha = Elem::<Fp7>::from_residue(3).expect("3");
+    let beta = Elem::<Fp7>::from_residue(5).expect("5");
+    let p_alpha = rf7.finite_place(alpha).expect("rational place");
+    let param = f7.canonical_parameter(&p_alpha).expect("param");
+    let x = f7.x().expect("x");
+    let x_minus_a = x.sub(&f7.constant(alpha).expect("a")).expect("x-a");
+    let x_minus_b = x.sub(&f7.constant(beta).expect("b")).expect("x-b");
+    let pow2 = x_minus_a.mul(&x_minus_a).expect("p2");
+    let pow4 = pow2.mul(&pow2).expect("p4");
+    let pow5 = pow4.mul(&x_minus_a).expect("p5");
+    let pow6 = pow4.mul(&pow2).expect("p6");
+    let one = f7.one().expect("1");
+    let c2 = f7
+        .constant(Elem::<Fp7>::from_residue(4).expect("4"))
+        .expect("4");
+    let den_mix = pow5.mul(&x_minus_b).expect("mix");
+    let f_rat = one
+        .div(&pow6)
+        .expect("1/p6")
+        .add(&c2.div(&pow2).expect("4/p2"))
+        .expect("+")
+        .add(&one.div(&den_mix).expect("1/mix"))
+        .expect("+");
+
+    // Ground truth from a wide positive-cutoff expansion [-8, 4).
+    let mut ref_ws = ExpansionWorkspace::<Fp7>::new();
+    let mut ref_buf = vec![Elem::<Fp7>::ZERO; 12];
+    f_rat
+        .expand_window_into(&param, -8, 4, &mut ref_ws, &mut ref_buf)
+        .expect("reference [-8, 4)");
+    // Leading pole at t^{-6} must be 1.
+    assert_eq!(ref_buf[0], Elem::<Fp7>::ZERO);
+    assert_eq!(ref_buf[1], Elem::<Fp7>::ZERO);
+    assert_eq!(ref_buf[2], Elem::<Fp7>::ONE);
+
+    // Purely negative cutoff [-8, -2) (starts below pole, ends strictly negative).
+    let mut ws = ExpansionWorkspace::<Fp7>::new();
+    let mut win_neg = vec![Elem::<Fp7>::ZERO; 6];
+    f_rat
+        .expand_window_into(&param, -8, -2, &mut ws, &mut win_neg)
+        .expect("[-8, -2)");
+    assert_eq!(win_neg, ref_buf[0..6]);
+
+    // Exact pole-start negative window [-6, -1).
+    let mut win_exact = vec![Elem::<Fp7>::ZERO; 5];
+    f_rat
+        .expand_window_into(&param, -6, -1, &mut ws, &mut win_exact)
+        .expect("[-6, -1)");
+    assert_eq!(win_exact, ref_buf[2..7]);
+
+    // Cutoff == 0 window [-8, 0) (all polar terms).
+    let mut win_zero = vec![Elem::<Fp7>::ZERO; 8];
+    f_rat
+        .expand_window_into(&param, -8, 0, &mut ws, &mut win_zero)
+        .expect("[-8, 0)");
+    assert_eq!(win_zero, ref_buf[0..8]);
+
+    // Window strictly below the pole order [-12, -7): legitimately all zeros.
+    let mut win_below = vec![Elem::<Fp7>::ONE; 5];
+    f_rat
+        .expand_window_into(&param, -12, -7, &mut ws, &mut win_below)
+        .expect("[-12, -7)");
+    assert!(win_below.iter().all(|c| c.is_zero()));
+
+    // Window starting ABOVE pole order [-4, -1): must reject with InvalidCurveParameters!
+    let mut win_too_high = vec![Elem::<Fp7>::ZERO; 3];
+    let err = f_rat
+        .expand_window_into(&param, -4, -1, &mut ws, &mut win_too_high)
+        .unwrap_err();
+    assert!(matches!(err, Error::InvalidCurveParameters { .. }));
+
+    // Also verify `expand_into` directly with negative cutoff = -2 and cutoff = 0.
+    let mut jet_neg = LaurentJet::zero(param.clone(), -6, -2);
+    f_rat
+        .expand_into(&param, -2, &mut ws, &mut jet_neg)
+        .expect("expand_into cutoff -2");
+    for (idx, exp) in (-6..-2).enumerate() {
+        assert_eq!(jet_neg.coefficient(exp), Some(ref_buf[2 + idx]));
+    }
+
+    // 2. SimpleExtension (Hermitian curve over GF(4)): unramified finite rational place
+    //    with a pure power denominator 1/(x - x(P))^5 * (y + 1) expanded over [-7, -1) and [-7, 0).
+    let herm = hermitian::<Gf4>(limits).expect("Hermitian GF(4)");
+    let hf = herm.field();
+    let p_inf = herm.distinguished_pole().expect("P_inf").clone();
+    let p_fin = hf
+        .rational_places(limits)
+        .expect("places")
+        .into_iter()
+        .find(|p| p != &p_inf)
+        .expect("finite rational place");
+    let h_param = hf.canonical_parameter(&p_fin).expect("h_param");
+    let ax = p_fin.x_coordinate().expect("x coord");
+    let hx = hf.x().expect("hx");
+    let hy = hf.as_simple().expect("simple").y().expect("hy");
+    let h_dx = hx.sub(&hf.constant(ax).expect("ax")).expect("x-ax");
+    let h_dx2 = h_dx.mul(&h_dx).expect("dx2");
+    let h_dx5 = h_dx2.mul(&h_dx2).expect("dx4").mul(&h_dx).expect("dx5");
+    let f_herm = hy
+        .add(&hf.one().expect("1"))
+        .expect("y+1")
+        .div(&h_dx5)
+        .expect("(y+1)/(x-ax)^5");
+
+    let mut h_ref_ws = ExpansionWorkspace::<Gf4>::new();
+    let mut h_ref = vec![Elem::<Gf4>::ZERO; 10];
+    f_herm
+        .expand_window_into(&h_param, -7, 3, &mut h_ref_ws, &mut h_ref)
+        .expect("herm ref [-7, 3)");
+    assert!(
+        h_ref[..6].iter().any(|c| !c.is_zero()),
+        "polar part must be nonzero"
+    );
+
+    let mut h_ws = ExpansionWorkspace::<Gf4>::new();
+    let mut h_neg = vec![Elem::<Gf4>::ZERO; 6];
+    f_herm
+        .expand_window_into(&h_param, -7, -1, &mut h_ws, &mut h_neg)
+        .expect("herm [-7, -1)");
+    assert_eq!(h_neg, h_ref[0..6]);
+
+    let mut h_zero = vec![Elem::<Gf4>::ZERO; 7];
+    f_herm
+        .expand_window_into(&h_param, -7, 0, &mut h_ws, &mut h_zero)
+        .expect("herm [-7, 0)");
+    assert_eq!(h_zero, h_ref[0..7]);
+}

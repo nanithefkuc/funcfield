@@ -6,11 +6,11 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use fgf::{Elem, FieldBuffer, FieldElem};
-use gfm::dense::Matrix;
+use gfm::dense::{Matrix, Ple, SolveScratch};
 use poly_ring::poly::Polynomial;
 use polymat::PolynomialMatrix;
 
-use crate::algebra::{FiniteAlgebra, right_kernel_vecs, rref_rows, solve_linear};
+use crate::algebra::{FiniteAlgebra, right_kernel_vecs, rref_rows, solve_linear, solve_with_ple};
 use crate::error::Error;
 use crate::function::rational::{RationalFunction, poly_prime_valuation};
 use crate::geometry::{
@@ -661,14 +661,43 @@ where
             reduced_combs.push(cvec);
         }
 
-        // Canonical RREF of the group's reduced ambient vectors (for rational P^*
-        // group.len() == 1, so this simply scales by the inverse of the first
-        // nonzero ambient entry).
+        // Fast path for a 1-vector group: normalize directly by its leading
+        // nonzero entry without allocating a Matrix or calling Ple::decompose.
+        if group.len() == 1 {
+            let mut fv = reduced_flats.pop().expect("len 1");
+            let mut cv = reduced_combs.pop().expect("len 1");
+            let piv = fv
+                .iter()
+                .position(|v| !v.is_zero())
+                .ok_or(Error::GeometryOverflow {
+                    resource: "linearly dependent Riemann-Roch basis",
+                })?;
+            let inv = fv[piv].inv();
+            if !inv.is_one() {
+                for x in &mut fv[piv..] {
+                    if !x.is_zero() {
+                        *x = x.mul(inv);
+                    }
+                }
+                for c in &mut cv {
+                    if !c.is_zero() {
+                        *c = c.mul(inv);
+                    }
+                }
+            }
+            accepted_flat.push(fv);
+            accepted_comb.push(cv);
+            accepted_pivots.push(piv);
+            accepted_poles.push(gamma);
+            continue;
+        }
+
+        // Canonical RREF of the group's reduced ambient vectors.
         let (group_rref, group_pivs) = rref_rows(&reduced_flats, flat_width)?;
         debug_assert_eq!(group_rref.len(), group.len());
 
         // Solve for each canonical RREF row as a combination of reduced_flats
-        // using the RREF pivot columns (or solve_linear on reduced_flats^T).
+        // reusing a single PLE factorization of reduced_flats^T.
         let g_len = group.len();
         let mut src_mat = Matrix::<F>::zeros(flat_width, g_len)?;
         for (col, fv) in reduced_flats.iter().enumerate() {
@@ -678,12 +707,15 @@ where
                 }
             }
         }
+        let src_ple = Ple::decompose(src_mat);
+        let mut scratch = SolveScratch::<F>::new();
 
         for (r_idx, rref_flat) in group_rref.into_iter().enumerate() {
-            let weights =
-                solve_linear(src_mat.clone(), &rref_flat)?.ok_or(Error::GeometryOverflow {
+            let weights = solve_with_ple(&src_ple, &rref_flat, &mut scratch)?.ok_or(
+                Error::GeometryOverflow {
                     resource: "group RREF back-transform",
-                })?;
+                },
+            )?;
             let mut final_comb = vec![Elem::<F>::ZERO; ell];
             for (src_pos, &w) in weights.iter().enumerate() {
                 if w.is_zero() {

@@ -12,7 +12,7 @@ use fgf::{Elem, FieldBuffer, FieldElem};
 use gfm::dense::Matrix;
 #[cfg(feature = "internals")]
 use poly_ring::poly::BivariatePolynomial;
-use poly_ring::poly::{ModulusPlan, Polynomial};
+use poly_ring::poly::{ModulusPlan, ModulusScratch, Polynomial};
 
 use crate::algebra::{FiniteAlgebra, poly_index_key, right_kernel_vecs};
 use crate::error::Error;
@@ -32,49 +32,105 @@ use crate::place::key::{BasePrimeKey, GenValueKey, PlaceKey};
 use crate::place::place::{Place, PlaceBranch, TowerPlaceStep, TowerStepLocal};
 use crate::place::residue::{ResidueField, apply_reduction_map};
 
+const SMALL_RES_DEG_MAX: usize = 32;
+
+fn modulus_low_coeffs<F: FieldBuffer>(plan: &ModulusPlan<F>, d: usize) -> Vec<Elem<F>> {
+    let m = plan.modulus();
+    (0..d).map(|i| m.coefficient(i)).collect()
+}
+
+#[inline]
+fn reduce_res_buf<F: FieldBuffer>(buf: &mut [Elem<F>], mod_low: &[Elem<F>], out: &mut [Elem<F>]) {
+    let d = mod_low.len();
+    for k in (d..(2 * d - 1)).rev() {
+        let lead = buf[k];
+        buf[k] = Elem::<F>::ZERO;
+        if lead.is_zero() {
+            continue;
+        }
+        let shift = k - d;
+        for (j, &mj) in mod_low.iter().enumerate() {
+            if !mj.is_zero() {
+                buf[shift + j] = buf[shift + j].sub(lead.mul(mj));
+            }
+        }
+    }
+    out[..d].copy_from_slice(&buf[..d]);
+}
+
+#[inline]
+fn is_all_zero<F: FieldBuffer>(slice: &[Elem<F>]) -> bool {
+    slice.iter().all(|x| x.is_zero())
+}
+
 /// Truncated local Laurent series over a runtime residue field
-/// `kappa = Fq[T] / (h(T))` presented by a `ModulusPlan<F>`.
+/// `kappa = Fq[T] / (h(T))` of degree `res_deg = deg(h) >= 1`.
 ///
-/// Represents `sum_{k=0}^{coeffs.len()-1} coeffs[k] * t^{val + k} + O(t^cutoff)`
-/// where `val <= cutoff` and leading zeros are normalized (`coeffs[0] != 0`
-/// whenever `!coeffs.is_empty()`).
+/// Stored flat in row-major order: `data[k * res_deg..(k + 1) * res_deg]`
+/// holds the `Fq`-coordinates of the coefficient of `t^{val + k}` for
+/// `0 <= k < data.len() / res_deg`. Leading all-zero coefficient blocks are
+/// normalized away (`data` starts with a nonzero block whenever nonempty).
 #[derive(Clone, Debug)]
 pub(crate) struct ExtLaurent<F: FieldBuffer> {
     pub(crate) val: i64,
     pub(crate) cutoff: i64,
-    pub(crate) coeffs: Vec<Polynomial<F>>,
+    pub(crate) res_deg: usize,
+    pub(crate) data: Vec<Elem<F>>,
 }
 
 impl<F: FieldBuffer> ExtLaurent<F> {
-    pub(crate) fn zero(cutoff: i64) -> Self {
+    pub(crate) fn zero(cutoff: i64, res_deg: usize) -> Self {
+        debug_assert!(res_deg >= 1);
         Self {
             val: cutoff,
             cutoff,
-            coeffs: Vec::new(),
+            res_deg,
+            data: Vec::new(),
         }
+    }
+
+    pub(crate) fn from_shifted_elems(
+        val: i64,
+        cutoff: i64,
+        res_deg: usize,
+        mut data: Vec<Elem<F>>,
+    ) -> Self {
+        debug_assert!(cutoff >= val && res_deg >= 1);
+        debug_assert_eq!(data.len() % res_deg, 0);
+        let max_terms = usize::try_from(cutoff - val).unwrap_or(0);
+        let max_len = max_terms.saturating_mul(res_deg);
+        data.truncate(max_len);
+        let mut s = Self {
+            val,
+            cutoff,
+            res_deg,
+            data,
+        };
+        s.normalize();
+        s
     }
 
     pub(crate) fn from_shifted(
         val: i64,
         cutoff: i64,
-        mut coeffs: Vec<Polynomial<F>>,
+        coeffs: &[Polynomial<F>],
         plan: &ModulusPlan<F>,
     ) -> Result<Self, Error> {
         debug_assert!(cutoff >= val);
-        let max_len = usize::try_from(cutoff - val).unwrap_or(0);
-        coeffs.truncate(max_len);
-        for c in &mut coeffs {
+        let d = plan.modulus().degree().unwrap_or(1).max(1);
+        let max_terms = usize::try_from(cutoff - val).unwrap_or(0).min(coeffs.len());
+        let total = checked_mul(max_terms, d, "ExtLaurent shifted elems")?;
+        let mut data = vec![Elem::<F>::ZERO; total];
+        for (k, c) in coeffs.iter().take(max_terms).enumerate() {
             if !c.is_zero() {
-                *c = plan.reduce(c)?;
+                let red = plan.reduce(c)?;
+                let base = k * d;
+                for r in 0..d {
+                    data[base + r] = red.coefficient(r);
+                }
             }
         }
-        let mut s = Self {
-            val,
-            cutoff,
-            coeffs,
-        };
-        s.normalize();
-        Ok(s)
+        Ok(Self::from_shifted_elems(val, cutoff, d, data))
     }
 
     pub(crate) fn constant(
@@ -82,44 +138,54 @@ impl<F: FieldBuffer> ExtLaurent<F> {
         cutoff: i64,
         plan: &ModulusPlan<F>,
     ) -> Result<Self, Error> {
+        let d = plan.modulus().degree().unwrap_or(1).max(1);
         if cutoff <= 0 {
-            return Ok(Self::zero(cutoff));
+            return Ok(Self::zero(cutoff, d));
         }
         let red = plan.reduce(c)?;
         if red.is_zero() {
-            return Ok(Self::zero(cutoff));
+            return Ok(Self::zero(cutoff, d));
         }
-        let len = to_usize_checked(cutoff, "ExtLaurent constant length")?;
-        let mut coeffs = vec![Polynomial::zero(); len];
-        coeffs[0] = red;
+        let mut data = vec![Elem::<F>::ZERO; d];
+        for (r, slot) in data.iter_mut().enumerate() {
+            *slot = red.coefficient(r);
+        }
         Ok(Self {
             val: 0,
             cutoff,
-            coeffs,
+            res_deg: d,
+            data,
         })
     }
 
-    pub(crate) fn base_scalar(
-        c: Elem<F>,
-        cutoff: i64,
-        plan: &ModulusPlan<F>,
-    ) -> Result<Self, Error> {
-        let poly = Polynomial::constant(c)?;
-        Self::constant(&poly, cutoff, plan)
+    pub(crate) fn base_scalar(c: Elem<F>, cutoff: i64, plan: &ModulusPlan<F>) -> Self {
+        let d = plan.modulus().degree().unwrap_or(1).max(1);
+        if cutoff <= 0 || c.is_zero() {
+            return Self::zero(cutoff, d);
+        }
+        let mut data = vec![Elem::<F>::ZERO; d];
+        data[0] = c;
+        Self {
+            val: 0,
+            cutoff,
+            res_deg: d,
+            data,
+        }
     }
 
-    pub(crate) fn t_power(exp: i64, cutoff: i64) -> Result<Self, Error> {
+    pub(crate) fn t_power(exp: i64, cutoff: i64, res_deg: usize) -> Self {
+        debug_assert!(res_deg >= 1);
         if exp >= cutoff {
-            return Ok(Self::zero(cutoff));
+            return Self::zero(cutoff, res_deg);
         }
-        let len = to_usize_checked(cutoff - exp, "ExtLaurent t_power length")?;
-        let mut coeffs = vec![Polynomial::zero(); len];
-        coeffs[0] = Polynomial::one()?;
-        Ok(Self {
+        let mut data = vec![Elem::<F>::ZERO; res_deg];
+        data[0] = Elem::<F>::ONE;
+        Self {
             val: exp,
             cutoff,
-            coeffs,
-        })
+            res_deg,
+            data,
+        }
     }
 
     /// Exact single-term Laurent monomial `coeff * t^{exp} + O(t^{cutoff})`
@@ -130,54 +196,98 @@ impl<F: FieldBuffer> ExtLaurent<F> {
         cutoff: i64,
         plan: &ModulusPlan<F>,
     ) -> Result<Self, Error> {
+        let d = plan.modulus().degree().unwrap_or(1).max(1);
         if exp >= cutoff {
-            return Ok(Self::zero(cutoff));
+            return Ok(Self::zero(cutoff, d));
         }
         let red = plan.reduce(coeff)?;
         if red.is_zero() {
-            return Ok(Self::zero(cutoff));
+            return Ok(Self::zero(cutoff, d));
         }
-        let len = to_usize_checked(cutoff - exp, "ExtLaurent monomial length")?;
-        let mut coeffs = vec![Polynomial::zero(); len];
-        coeffs[0] = red;
+        let mut data = vec![Elem::<F>::ZERO; d];
+        for (r, slot) in data.iter_mut().enumerate() {
+            *slot = red.coefficient(r);
+        }
         Ok(Self {
             val: exp,
             cutoff,
-            coeffs,
+            res_deg: d,
+            data,
         })
     }
 
     fn normalize(&mut self) {
+        let d = self.res_deg;
+        let terms = self.data.len() / d;
         let mut drop = 0_usize;
-        while drop < self.coeffs.len() && self.coeffs[drop].is_zero() {
+        while drop < terms && is_all_zero(&self.data[drop * d..(drop + 1) * d]) {
             drop += 1;
         }
-        if drop == self.coeffs.len() {
+        if drop == terms {
             self.val = self.cutoff;
-            self.coeffs.clear();
-        } else if drop > 0 {
-            self.coeffs.drain(0..drop);
+            self.data.clear();
+            return;
+        }
+        let mut keep = terms;
+        while keep > drop && is_all_zero(&self.data[(keep - 1) * d..keep * d]) {
+            keep -= 1;
+        }
+        self.data.truncate(keep * d);
+        if drop > 0 {
+            self.data.drain(0..(drop * d));
             self.val += i64::try_from(drop).unwrap_or(0);
         }
     }
 
+    #[inline]
     pub(crate) fn is_zero_to_cutoff(&self) -> bool {
-        self.coeffs.is_empty()
+        self.data.is_empty()
     }
 
+    #[inline]
     pub(crate) fn valuation(&self) -> Option<i64> {
-        (!self.coeffs.is_empty()).then_some(self.val)
+        (!self.data.is_empty()).then_some(self.val)
+    }
+
+    #[inline]
+    pub(crate) fn term_count(&self) -> usize {
+        self.data.len() / self.res_deg
+    }
+
+    #[inline]
+    pub(crate) fn coeff_slice(&self, exp: i64) -> Option<&[Elem<F>]> {
+        if exp < self.val || exp >= self.cutoff {
+            return None;
+        }
+        let idx = usize::try_from(exp - self.val).ok()?;
+        let start = idx.checked_mul(self.res_deg)?;
+        let end = start.checked_add(self.res_deg)?;
+        self.data.get(start..end)
+    }
+
+    #[inline]
+    pub(crate) fn coeff_elem(&self, exp: i64, r: usize) -> Elem<F> {
+        self.coeff_slice(exp)
+            .and_then(|s| s.get(r).copied())
+            .unwrap_or(Elem::<F>::ZERO)
+    }
+
+    #[inline]
+    pub(crate) fn coeff_elem_at_idx(&self, idx: usize, r: usize) -> Elem<F> {
+        self.data
+            .get(idx * self.res_deg + r)
+            .copied()
+            .unwrap_or(Elem::<F>::ZERO)
     }
 
     pub(crate) fn coeff(&self, exp: i64) -> Polynomial<F> {
-        if exp < self.val || exp >= self.cutoff {
+        let Some(slice) = self.coeff_slice(exp) else {
+            return Polynomial::zero();
+        };
+        if is_all_zero(slice) {
             return Polynomial::zero();
         }
-        let idx = usize::try_from(exp - self.val).unwrap_or(usize::MAX);
-        self.coeffs
-            .get(idx)
-            .cloned()
-            .unwrap_or_else(Polynomial::zero)
+        Polynomial::from_coefficients(slice).expect("valid residue coeff slice")
     }
 
     pub(crate) fn residue(&self) -> Polynomial<F> {
@@ -188,102 +298,444 @@ impl<F: FieldBuffer> ExtLaurent<F> {
         if new_cutoff >= self.cutoff {
             return self.clone();
         }
-        if new_cutoff <= self.val || self.coeffs.is_empty() {
-            return Self::zero(new_cutoff);
+        if new_cutoff <= self.val || self.data.is_empty() {
+            return Self::zero(new_cutoff, self.res_deg);
         }
-        let keep = usize::try_from(new_cutoff - self.val).unwrap_or(0);
-        let mut coeffs = self.coeffs[..keep.min(self.coeffs.len())].to_vec();
-        coeffs.truncate(keep);
+        let keep_terms = usize::try_from(new_cutoff - self.val).unwrap_or(0);
+        let keep_len = keep_terms.saturating_mul(self.res_deg).min(self.data.len());
+        let data = self.data[..keep_len].to_vec();
         let mut out = Self {
             val: self.val,
             cutoff: new_cutoff,
-            coeffs,
+            res_deg: self.res_deg,
+            data,
         };
         out.normalize();
         out
     }
 
-    pub(crate) fn add(&self, rhs: &Self, plan: &ModulusPlan<F>) -> Result<Self, Error> {
-        let cutoff = self.cutoff.min(rhs.cutoff);
-        let start = self.val.min(rhs.val).min(cutoff);
-        let len = to_usize_checked(cutoff - start, "ExtLaurent::add length")?;
-        let mut out = try_reserve_vec(len, "ExtLaurent::add")?;
-        for k in 0..len {
-            let e = checked_add_i64(start, i64::try_from(k).unwrap_or(0), "ExtLaurent exp")?;
-            let a = self.coeff(e);
-            let b = rhs.coeff(e);
-            out.push(a.add(&b)?);
+    pub(crate) fn scale_base(&self, c: Elem<F>) -> Self {
+        if c.is_zero() || self.data.is_empty() {
+            return Self::zero(self.cutoff, self.res_deg);
         }
-        Self::from_shifted(start, cutoff, out, plan)
-    }
-
-    pub(crate) fn neg(&self) -> Self {
-        let coeffs = self.coeffs.iter().map(Polynomial::negated).collect();
+        if c.is_one() {
+            return self.clone();
+        }
+        let data = self.data.iter().map(|x| x.mul(c)).collect();
         Self {
             val: self.val,
             cutoff: self.cutoff,
-            coeffs,
+            res_deg: self.res_deg,
+            data,
         }
     }
 
-    pub(crate) fn sub(&self, rhs: &Self, plan: &ModulusPlan<F>) -> Result<Self, Error> {
-        self.add(&rhs.neg(), plan)
+    pub(crate) fn scale_res(&self, c: &[Elem<F>], plan: &ModulusPlan<F>) -> Result<Self, Error> {
+        let d = self.res_deg;
+        debug_assert_eq!(c.len(), d);
+        if d == 1 {
+            return Ok(self.scale_base(c[0]));
+        }
+        if is_all_zero(c) || self.data.is_empty() {
+            return Ok(Self::zero(self.cutoff, d));
+        }
+        if c[0].is_one() && is_all_zero(&c[1..]) {
+            return Ok(self.clone());
+        }
+        let terms = self.data.len() / d;
+        let mut data = vec![Elem::<F>::ZERO; self.data.len()];
+        if d <= SMALL_RES_DEG_MAX {
+            let mod_low = modulus_low_coeffs(plan, d);
+            let mut acc = vec![Elem::<F>::ZERO; 2 * d - 1];
+            for k in 0..terms {
+                let src = &self.data[k * d..(k + 1) * d];
+                if is_all_zero(src) {
+                    continue;
+                }
+                acc.fill(Elem::<F>::ZERO);
+                for (i, &ai) in src.iter().enumerate() {
+                    if ai.is_zero() {
+                        continue;
+                    }
+                    for (j, &bj) in c.iter().enumerate() {
+                        if !bj.is_zero() {
+                            acc[i + j] = acc[i + j].add(ai.mul(bj));
+                        }
+                    }
+                }
+                reduce_res_buf(&mut acc, &mod_low, &mut data[k * d..(k + 1) * d]);
+            }
+        } else {
+            let c_poly = Polynomial::from_coefficients(c)?;
+            let mut scratch = ModulusScratch::new();
+            let mut out_poly = Polynomial::zero();
+            for k in 0..terms {
+                let src = &self.data[k * d..(k + 1) * d];
+                if is_all_zero(src) {
+                    continue;
+                }
+                let a_poly = Polynomial::from_coefficients(src)?;
+                plan.multiply_into(&a_poly, &c_poly, &mut scratch, &mut out_poly)?;
+                let dst = &mut data[k * d..(k + 1) * d];
+                for (r, slot) in dst.iter_mut().enumerate() {
+                    *slot = out_poly.coefficient(r);
+                }
+            }
+        }
+        Ok(Self::from_shifted_elems(self.val, self.cutoff, d, data))
+    }
+
+    fn add_base_scalar_at_zero(mut self, c: Elem<F>) -> Result<Self, Error> {
+        if c.is_zero() || self.cutoff <= 0 {
+            return Ok(self);
+        }
+        let d = self.res_deg;
+        if self.data.is_empty() {
+            let mut data = vec![Elem::<F>::ZERO; d];
+            data[0] = c;
+            return Ok(Self {
+                val: 0,
+                cutoff: self.cutoff,
+                res_deg: d,
+                data,
+            });
+        }
+        if self.val > 0 {
+            let gap = to_usize_checked(self.val, "ExtLaurent zero-shift gap")?;
+            let new_terms = checked_add(gap, self.term_count(), "ExtLaurent zero-shift terms")?;
+            let mut data = vec![Elem::<F>::ZERO; checked_mul(new_terms, d, "zero-shift data")?];
+            data[0] = c;
+            data[gap * d..].copy_from_slice(&self.data);
+            self.val = 0;
+            self.data = data;
+            return Ok(self);
+        }
+        let idx = to_usize_checked(-self.val, "ExtLaurent zero-coeff index")?;
+        let needed_len = checked_mul(idx + 1, d, "ExtLaurent zero-coeff len")?;
+        if self.data.len() < needed_len {
+            self.data.resize(needed_len, Elem::<F>::ZERO);
+        }
+        self.data[idx * d] = self.data[idx * d].add(c);
+        if idx == 0 {
+            self.normalize();
+        }
+        Ok(self)
+    }
+
+    pub(crate) fn add(&self, rhs: &Self, _plan: &ModulusPlan<F>) -> Result<Self, Error> {
+        let d = self.res_deg;
+        debug_assert_eq!(d, rhs.res_deg);
+        let cutoff = self.cutoff.min(rhs.cutoff);
+        if self.is_zero_to_cutoff() {
+            return Ok(rhs.truncate(cutoff));
+        }
+        if rhs.is_zero_to_cutoff() {
+            return Ok(self.truncate(cutoff));
+        }
+        let a_end = self
+            .val
+            .saturating_add(i64::try_from(self.term_count()).unwrap_or(0))
+            .min(cutoff);
+        let b_end = rhs
+            .val
+            .saturating_add(i64::try_from(rhs.term_count()).unwrap_or(0))
+            .min(cutoff);
+        let start = self.val.min(rhs.val).min(cutoff);
+        let end = a_end.max(b_end).min(cutoff);
+        if start >= end {
+            return Ok(Self::zero(cutoff, d));
+        }
+        let len = to_usize_checked(end - start, "ExtLaurent::add length")?;
+        let mut out = vec![Elem::<F>::ZERO; checked_mul(len, d, "ExtLaurent::add elems")?];
+        if self.val < cutoff && self.val < end {
+            let a_off = usize::try_from(self.val - start).unwrap_or(0);
+            let a_copy = usize::try_from(a_end - self.val).unwrap_or(0);
+            let dst = a_off * d;
+            let n = a_copy * d;
+            out[dst..dst + n].copy_from_slice(&self.data[..n]);
+        }
+        if rhs.val < cutoff && rhs.val < end {
+            let b_off = usize::try_from(rhs.val - start).unwrap_or(0);
+            let b_copy = usize::try_from(b_end - rhs.val).unwrap_or(0);
+            let dst = b_off * d;
+            let n = b_copy * d;
+            for (slot, &v) in out[dst..dst + n].iter_mut().zip(rhs.data[..n].iter()) {
+                *slot = slot.add(v);
+            }
+        }
+        Ok(Self::from_shifted_elems(start, cutoff, d, out))
+    }
+
+    pub(crate) fn neg(&self) -> Self {
+        let data = self.data.iter().map(|x| x.neg()).collect();
+        Self {
+            val: self.val,
+            cutoff: self.cutoff,
+            res_deg: self.res_deg,
+            data,
+        }
+    }
+
+    pub(crate) fn sub(&self, rhs: &Self, _plan: &ModulusPlan<F>) -> Result<Self, Error> {
+        let d = self.res_deg;
+        debug_assert_eq!(d, rhs.res_deg);
+        let cutoff = self.cutoff.min(rhs.cutoff);
+        if rhs.is_zero_to_cutoff() {
+            return Ok(self.truncate(cutoff));
+        }
+        if self.is_zero_to_cutoff() {
+            return Ok(rhs.truncate(cutoff).neg());
+        }
+        let a_end = self
+            .val
+            .saturating_add(i64::try_from(self.term_count()).unwrap_or(0))
+            .min(cutoff);
+        let b_end = rhs
+            .val
+            .saturating_add(i64::try_from(rhs.term_count()).unwrap_or(0))
+            .min(cutoff);
+        let start = self.val.min(rhs.val).min(cutoff);
+        let end = a_end.max(b_end).min(cutoff);
+        if start >= end {
+            return Ok(Self::zero(cutoff, d));
+        }
+        let len = to_usize_checked(end - start, "ExtLaurent::sub length")?;
+        let mut out = vec![Elem::<F>::ZERO; checked_mul(len, d, "ExtLaurent::sub elems")?];
+        if self.val < cutoff && self.val < end {
+            let a_off = usize::try_from(self.val - start).unwrap_or(0);
+            let a_copy = usize::try_from(a_end - self.val).unwrap_or(0);
+            let dst = a_off * d;
+            let n = a_copy * d;
+            out[dst..dst + n].copy_from_slice(&self.data[..n]);
+        }
+        if rhs.val < cutoff && rhs.val < end {
+            let b_off = usize::try_from(rhs.val - start).unwrap_or(0);
+            let b_copy = usize::try_from(b_end - rhs.val).unwrap_or(0);
+            let dst = b_off * d;
+            let n = b_copy * d;
+            for (slot, &v) in out[dst..dst + n].iter_mut().zip(rhs.data[..n].iter()) {
+                *slot = slot.sub(v);
+            }
+        }
+        Ok(Self::from_shifted_elems(start, cutoff, d, out))
     }
 
     pub(crate) fn mul(&self, rhs: &Self, plan: &ModulusPlan<F>) -> Result<Self, Error> {
+        let d = self.res_deg;
+        debug_assert_eq!(d, rhs.res_deg);
         let va = self.valuation().unwrap_or(self.cutoff);
         let vb = rhs.valuation().unwrap_or(rhs.cutoff);
         let c1 = checked_add_i64(va, rhs.cutoff, "ExtLaurent::mul cutoff")?;
         let c2 = checked_add_i64(vb, self.cutoff, "ExtLaurent::mul cutoff")?;
         let cutoff = c1.min(c2);
         if self.is_zero_to_cutoff() || rhs.is_zero_to_cutoff() {
-            return Ok(Self::zero(cutoff));
+            return Ok(Self::zero(cutoff, d));
         }
         let start = checked_add_i64(va, vb, "ExtLaurent::mul start")?;
         if start >= cutoff {
-            return Ok(Self::zero(cutoff));
+            return Ok(Self::zero(cutoff, d));
         }
-        let len = to_usize_checked(cutoff - start, "ExtLaurent::mul length")?;
-        let mut out = vec![Polynomial::zero(); len];
-        for (i, ai) in self.coeffs.iter().take(len).enumerate() {
-            if ai.is_zero() {
-                continue;
+        let max_len = to_usize_checked(cutoff - start, "ExtLaurent::mul length")?;
+        let a_terms = self.term_count().min(max_len);
+        let b_terms = rhs.term_count().min(max_len);
+        let len = (a_terms + b_terms - 1).min(max_len);
+
+        if d == 1 {
+            let mut out = vec![Elem::<F>::ZERO; len];
+            for (i, &ai) in self.data.iter().take(a_terms).enumerate() {
+                if ai.is_zero() {
+                    continue;
+                }
+                let j_max = b_terms.min(len - i);
+                for (j, &bj) in rhs.data.iter().take(j_max).enumerate() {
+                    if !bj.is_zero() {
+                        out[i + j] = out[i + j].add(ai.mul(bj));
+                    }
+                }
             }
-            for (j, bj) in rhs.coeffs.iter().take(len - i).enumerate() {
-                if !bj.is_zero() {
-                    let prod = plan.multiply(ai, bj)?;
-                    out[i + j].add_assign(&prod)?;
+            return Ok(Self::from_shifted_elems(start, cutoff, 1, out));
+        }
+
+        let mut out = vec![Elem::<F>::ZERO; checked_mul(len, d, "ExtLaurent::mul elems")?];
+        if d <= SMALL_RES_DEG_MAX {
+            let mod_low = modulus_low_coeffs(plan, d);
+            let mut acc = vec![Elem::<F>::ZERO; 2 * d - 1];
+            for k in 0..len {
+                let i_lo = (k + 1).saturating_sub(b_terms);
+                let i_hi = k.min(a_terms - 1);
+                if i_lo > i_hi {
+                    continue;
+                }
+                acc.fill(Elem::<F>::ZERO);
+                let mut any = false;
+                for i in i_lo..=i_hi {
+                    let j = k - i;
+                    let ai = &self.data[i * d..(i + 1) * d];
+                    let bj = &rhs.data[j * d..(j + 1) * d];
+                    for (ii, &a_el) in ai.iter().enumerate() {
+                        if a_el.is_zero() {
+                            continue;
+                        }
+                        for (jj, &b_el) in bj.iter().enumerate() {
+                            if !b_el.is_zero() {
+                                acc[ii + jj] = acc[ii + jj].add(a_el.mul(b_el));
+                                any = true;
+                            }
+                        }
+                    }
+                }
+                if any {
+                    reduce_res_buf(&mut acc, &mod_low, &mut out[k * d..(k + 1) * d]);
+                }
+            }
+        } else {
+            let mut scratch = ModulusScratch::new();
+            let mut prod_poly = Polynomial::zero();
+            for k in 0..len {
+                let i_lo = (k + 1).saturating_sub(b_terms);
+                let i_hi = k.min(a_terms - 1);
+                if i_lo > i_hi {
+                    continue;
+                }
+                let mut sum_poly = Polynomial::zero();
+                for i in i_lo..=i_hi {
+                    let j = k - i;
+                    let ai = &self.data[i * d..(i + 1) * d];
+                    let bj = &rhs.data[j * d..(j + 1) * d];
+                    if is_all_zero(ai) || is_all_zero(bj) {
+                        continue;
+                    }
+                    let pa = Polynomial::from_coefficients(ai)?;
+                    let pb = Polynomial::from_coefficients(bj)?;
+                    plan.multiply_into(&pa, &pb, &mut scratch, &mut prod_poly)?;
+                    sum_poly.add_assign(&prod_poly)?;
+                }
+                if !sum_poly.is_zero() {
+                    let dst = &mut out[k * d..(k + 1) * d];
+                    for (r, slot) in dst.iter_mut().enumerate() {
+                        *slot = sum_poly.coefficient(r);
+                    }
                 }
             }
         }
-        Self::from_shifted(start, cutoff, out, plan)
+        Ok(Self::from_shifted_elems(start, cutoff, d, out))
     }
 
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn inv(&self, plan: &ModulusPlan<F>) -> Result<Self, Error> {
         if self.is_zero_to_cutoff() {
             return Err(Error::DivisionByZero);
         }
+        let d = self.res_deg;
         let span = to_usize_checked(self.cutoff - self.val, "ExtLaurent::inv span")?;
-        let mut inv = vec![Polynomial::zero(); span];
-        let inv0 = plan_inv_checked(plan, &self.coeffs[0])?;
-        inv[0].clone_from(&inv0);
-        for k in 1..span {
-            let mut sum = Polynomial::zero();
-            for j in 1..=k {
-                let aj = self.coeffs.get(j).cloned().unwrap_or_else(Polynomial::zero);
-                if !aj.is_zero() && !inv[k - j].is_zero() {
-                    let term = plan.multiply(&aj, &inv[k - j])?;
-                    sum.add_assign(&term)?;
-                }
-            }
-            if !sum.is_zero() {
-                sum.negate_assign();
-                inv[k] = plan.multiply(&sum, &inv0)?;
-            }
-        }
+        let a_terms = self.term_count();
         let new_val = -self.val;
         let new_cutoff = checked_add_i64(new_val, i64::try_from(span).unwrap_or(0), "inv cutoff")?;
-        Self::from_shifted(new_val, new_cutoff, inv, plan)
+
+        if d == 1 {
+            let mut inv = vec![Elem::<F>::ZERO; span];
+            let inv0 = self.data[0].inv();
+            inv[0] = inv0;
+            for k in 1..span {
+                let mut sum = Elem::<F>::ZERO;
+                let j_hi = k.min(a_terms - 1);
+                for j in 1..=j_hi {
+                    let aj = self.data[j];
+                    let ik = inv[k - j];
+                    if !aj.is_zero() && !ik.is_zero() {
+                        sum = sum.add(aj.mul(ik));
+                    }
+                }
+                if !sum.is_zero() {
+                    inv[k] = sum.neg().mul(inv0);
+                }
+            }
+            return Ok(Self::from_shifted_elems(new_val, new_cutoff, 1, inv));
+        }
+
+        let mut inv = vec![Elem::<F>::ZERO; checked_mul(span, d, "ExtLaurent::inv elems")?];
+        let a0_poly = Polynomial::from_coefficients(&self.data[..d])?;
+        let inv0_poly = plan_inv_checked(plan, &a0_poly)?;
+        for (r, slot) in inv[..d].iter_mut().enumerate() {
+            *slot = inv0_poly.coefficient(r);
+        }
+
+        if d <= SMALL_RES_DEG_MAX {
+            let mod_low = modulus_low_coeffs(plan, d);
+            let mut acc = vec![Elem::<F>::ZERO; 2 * d - 1];
+            let mut sum = vec![Elem::<F>::ZERO; d];
+            let mut inv0 = vec![Elem::<F>::ZERO; d];
+            inv0.copy_from_slice(&inv[..d]);
+            for k in 1..span {
+                acc.fill(Elem::<F>::ZERO);
+                let mut any = false;
+                let j_hi = k.min(a_terms - 1);
+                for j in 1..=j_hi {
+                    let aj = &self.data[j * d..(j + 1) * d];
+                    let ik = &inv[(k - j) * d..(k - j + 1) * d];
+                    if is_all_zero(aj) || is_all_zero(ik) {
+                        continue;
+                    }
+                    for (ii, &a_el) in aj.iter().enumerate() {
+                        if a_el.is_zero() {
+                            continue;
+                        }
+                        for (jj, &b_el) in ik.iter().enumerate() {
+                            if !b_el.is_zero() {
+                                acc[ii + jj] = acc[ii + jj].add(a_el.mul(b_el));
+                                any = true;
+                            }
+                        }
+                    }
+                }
+                if any {
+                    reduce_res_buf(&mut acc, &mod_low, &mut sum);
+                    if !is_all_zero(&sum) {
+                        acc.fill(Elem::<F>::ZERO);
+                        for (ii, &s_el) in sum.iter().enumerate() {
+                            if s_el.is_zero() {
+                                continue;
+                            }
+                            let neg_s = s_el.neg();
+                            for (jj, &i_el) in inv0.iter().enumerate() {
+                                if !i_el.is_zero() {
+                                    acc[ii + jj] = acc[ii + jj].add(neg_s.mul(i_el));
+                                }
+                            }
+                        }
+                        reduce_res_buf(&mut acc, &mod_low, &mut inv[k * d..(k + 1) * d]);
+                    }
+                }
+            }
+        } else {
+            let mut scratch = ModulusScratch::new();
+            let mut term_poly = Polynomial::zero();
+            let mut res_poly = Polynomial::zero();
+            for k in 1..span {
+                let mut sum = Polynomial::zero();
+                let j_hi = k.min(a_terms - 1);
+                for j in 1..=j_hi {
+                    let aj = &self.data[j * d..(j + 1) * d];
+                    let ik = &inv[(k - j) * d..(k - j + 1) * d];
+                    if is_all_zero(aj) || is_all_zero(ik) {
+                        continue;
+                    }
+                    let pa = Polynomial::from_coefficients(aj)?;
+                    let pi = Polynomial::from_coefficients(ik)?;
+                    plan.multiply_into(&pa, &pi, &mut scratch, &mut term_poly)?;
+                    sum.add_assign(&term_poly)?;
+                }
+                if !sum.is_zero() {
+                    sum.negate_assign();
+                    plan.multiply_into(&sum, &inv0_poly, &mut scratch, &mut res_poly)?;
+                    let dst = &mut inv[k * d..(k + 1) * d];
+                    for (r, slot) in dst.iter_mut().enumerate() {
+                        *slot = res_poly.coefficient(r);
+                    }
+                }
+            }
+        }
+        Ok(Self::from_shifted_elems(new_val, new_cutoff, d, inv))
     }
 
     pub(crate) fn div(&self, rhs: &Self, plan: &ModulusPlan<F>) -> Result<Self, Error> {
@@ -298,7 +750,7 @@ impl<F: FieldBuffer> ExtLaurent<F> {
         plan: &ModulusPlan<F>,
     ) -> Result<Self, Error> {
         if exp == 0 {
-            return Self::base_scalar(Elem::<F>::ONE, cutoff_if_zero, plan);
+            return Ok(Self::base_scalar(Elem::<F>::ONE, cutoff_if_zero, plan));
         }
         let mut acc: Option<Self> = None;
         let mut cur = self.clone();
@@ -314,37 +766,44 @@ impl<F: FieldBuffer> ExtLaurent<F> {
                 cur = cur.mul(&cur, plan)?;
             }
         }
-        Ok(acc.unwrap_or_else(|| Self::zero(cutoff_if_zero)))
+        Ok(acc.unwrap_or_else(|| Self::zero(cutoff_if_zero, self.res_deg)))
     }
 
-    pub(crate) fn formal_derivative(&self, plan: &ModulusPlan<F>) -> Result<Self, Error> {
+    pub(crate) fn formal_derivative(&self, _plan: &ModulusPlan<F>) -> Result<Self, Error> {
+        let d = self.res_deg;
         let new_cutoff = self.cutoff.checked_sub(1).ok_or(Error::GeometryOverflow {
             resource: "ExtLaurent derivative cutoff",
         })?;
         if self.is_zero_to_cutoff() {
-            return Ok(Self::zero(new_cutoff));
+            return Ok(Self::zero(new_cutoff, d));
         }
         let new_val = self.val.checked_sub(1).ok_or(Error::GeometryOverflow {
             resource: "ExtLaurent derivative start",
         })?;
-        let mut out = try_reserve_vec(self.coeffs.len(), "ExtLaurent derivative")?;
-        for (k, c) in self.coeffs.iter().enumerate() {
+        let terms = self.term_count();
+        let mut out = vec![Elem::<F>::ZERO; self.data.len()];
+        for k in 0..terms {
             let exp = checked_add_i64(self.val, i64::try_from(k).unwrap_or(0), "deriv exp")?;
             let factor = elem_from_i64::<F>(exp);
-            if factor.is_zero() || c.is_zero() {
-                out.push(Polynomial::zero());
-            } else {
-                out.push(c.scaled(factor));
+            if !factor.is_zero() {
+                let src = &self.data[k * d..(k + 1) * d];
+                let dst = &mut out[k * d..(k + 1) * d];
+                for (slot, &v) in dst.iter_mut().zip(src.iter()) {
+                    if !v.is_zero() {
+                        *slot = v.mul(factor);
+                    }
+                }
             }
         }
-        Self::from_shifted(new_val, new_cutoff, out, plan)
+        Ok(Self::from_shifted_elems(new_val, new_cutoff, d, out))
     }
 
     /// Substitute `t -> t^e` (ramification pullback of a local series).
-    pub(crate) fn substitute_power(&self, e: usize, plan: &ModulusPlan<F>) -> Result<Self, Error> {
+    pub(crate) fn substitute_power(&self, e: usize, _plan: &ModulusPlan<F>) -> Result<Self, Error> {
         if e == 1 {
             return Ok(self.clone());
         }
+        let d = self.res_deg;
         let e_i64 = to_i64_checked(e, "ramification index")?;
         let new_cutoff = self
             .cutoff
@@ -353,19 +812,21 @@ impl<F: FieldBuffer> ExtLaurent<F> {
                 resource: "series pullback cutoff",
             })?;
         if self.is_zero_to_cutoff() {
-            return Ok(Self::zero(new_cutoff));
+            return Ok(Self::zero(new_cutoff, d));
         }
         let new_val = self.val.checked_mul(e_i64).ok_or(Error::GeometryOverflow {
             resource: "series pullback start",
         })?;
         let len = to_usize_checked(new_cutoff - new_val, "series pullback len")?;
-        let mut out = vec![Polynomial::zero(); len];
-        for (k, c) in self.coeffs.iter().enumerate() {
-            if !c.is_zero() && k * e < len {
-                out[k * e].clone_from(c);
+        let mut out = vec![Elem::<F>::ZERO; checked_mul(len, d, "series pullback elems")?];
+        for k in 0..self.term_count() {
+            if k * e < len {
+                let src = &self.data[k * d..(k + 1) * d];
+                let dst = &mut out[(k * e) * d..(k * e + 1) * d];
+                dst.copy_from_slice(src);
             }
         }
-        Self::from_shifted(new_val, new_cutoff, out, plan)
+        Ok(Self::from_shifted_elems(new_val, new_cutoff, d, out))
     }
 
     /// Map coefficients through a field embedding `embed: kappa_old -> kappa_new`.
@@ -374,15 +835,23 @@ impl<F: FieldBuffer> ExtLaurent<F> {
         new_plan: &ModulusPlan<F>,
         embed: impl Fn(&Polynomial<F>) -> Result<Polynomial<F>, Error>,
     ) -> Result<Self, Error> {
-        let mut out = try_reserve_vec(self.coeffs.len(), "mapped series coeffs")?;
-        for c in &self.coeffs {
-            if c.is_zero() {
-                out.push(Polynomial::zero());
-            } else {
-                out.push(embed(c)?);
+        let new_d = new_plan.modulus().degree().unwrap_or(1).max(1);
+        let terms = self.term_count();
+        let mut out = vec![Elem::<F>::ZERO; checked_mul(terms, new_d, "mapped series elems")?];
+        let old_d = self.res_deg;
+        for k in 0..terms {
+            let src = &self.data[k * old_d..(k + 1) * old_d];
+            if is_all_zero(src) {
+                continue;
+            }
+            let p = Polynomial::from_coefficients(src)?;
+            let mapped = new_plan.reduce(&embed(&p)?)?;
+            let dst = &mut out[k * new_d..(k + 1) * new_d];
+            for (r, slot) in dst.iter_mut().enumerate() {
+                *slot = mapped.coefficient(r);
             }
         }
-        Self::from_shifted(self.val, self.cutoff, out, new_plan)
+        Ok(Self::from_shifted_elems(self.val, self.cutoff, new_d, out))
     }
 
     /// Evaluate a base polynomial `p(x) in Fq[x]` at `x = self`.
@@ -392,15 +861,14 @@ impl<F: FieldBuffer> ExtLaurent<F> {
         plan: &ModulusPlan<F>,
     ) -> Result<Self, Error> {
         let Some(deg) = poly.degree() else {
-            return Ok(Self::zero(self.cutoff));
+            return Ok(Self::zero(self.cutoff, self.res_deg));
         };
-        let mut acc = Self::base_scalar(poly.coefficient(deg), self.cutoff, plan)?;
+        let mut acc = Self::base_scalar(poly.coefficient(deg), self.cutoff, plan);
         for k in (0..deg).rev() {
             acc = acc.mul(self, plan)?;
             let c = poly.coefficient(k);
             if !c.is_zero() {
-                let term = Self::base_scalar(c, acc.cutoff, plan)?;
-                acc = acc.add(&term, plan)?;
+                acc = acc.add_base_scalar_at_zero(c)?;
             }
         }
         Ok(acc)
@@ -421,7 +889,10 @@ impl<F: FieldBuffer> ExtLaurent<F> {
         plan: &ModulusPlan<F>,
     ) -> Result<Self, Error> {
         if rf.is_zero() {
-            return Ok(Self::zero(self.cutoff));
+            return Ok(Self::zero(self.cutoff, self.res_deg));
+        }
+        if rf.is_polynomial() && base_prime.is_some() {
+            return self.eval_base_poly(rf.numerator(), plan);
         }
         match base_prime {
             None => eval_rat_series(self, rf.numerator(), rf.denominator(), plan),
@@ -1166,6 +1637,7 @@ pub(crate) fn expand_tower_generators<F: FieldBuffer>(
         place.residue_field().modulus(),
         "invalid tower residue modulus",
     )?;
+    let res_deg = final_plan.modulus().degree().unwrap_or(1).max(1);
     let level = *level;
 
     // Precompute minimum generator valuation before each step `i` (`1..=level`)
@@ -1248,7 +1720,7 @@ pub(crate) fn expand_tower_generators<F: FieldBuffer>(
     let mut gens: Vec<ExtLaurent<F>> = Vec::with_capacity(level + 1);
 
     if *is_infinite {
-        let x0 = ExtLaurent::t_power(-1, p0_cutoff)?;
+        let x0 = ExtLaurent::t_power(-1, p0_cutoff, res_deg);
         gens.push(x0);
     } else {
         let p = base_prime.as_ref().expect("finite place has base prime");
@@ -1256,7 +1728,7 @@ pub(crate) fn expand_tower_generators<F: FieldBuffer>(
             let alpha = p.coefficient(0).neg();
             let c0 = Polynomial::constant(alpha)?;
             let c1 = Polynomial::one()?;
-            let x0 = ExtLaurent::from_shifted(0, p0_cutoff, vec![c0, c1], &final_plan)?;
+            let x0 = ExtLaurent::from_shifted(0, p0_cutoff, &[c0, c1], &final_plan)?;
             gens.push(x0);
         } else {
             let theta = base_root.as_ref().ok_or(Error::InvalidPolynomial {
@@ -1284,10 +1756,11 @@ pub(crate) fn expand_tower_generators<F: FieldBuffer>(
                 },
             ) => {
                 let t_prev_of_ti = lift_gs96_inf_param(*r, u_prec_i, &final_plan)?;
+                let mut ccache = ComposeCache::new(t_prev_of_ti, cutoff_i);
                 for g in &mut gens {
-                    *g = compose_series(g, &t_prev_of_ti, cutoff_i, &final_plan)?;
+                    *g = compose_series_cached(g, &mut ccache, &final_plan)?;
                 }
-                gens.push(ExtLaurent::t_power(-1, cutoff_i)?);
+                gens.push(ExtLaurent::t_power(-1, cutoff_i, res_deg));
             }
             (
                 TowerStepSpec::ArtinSchreier {
@@ -1304,7 +1777,7 @@ pub(crate) fn expand_tower_generators<F: FieldBuffer>(
                 },
             ) => {
                 let mut gamma = eval_rat_series(&gens[i - 1], rhs_num, rhs_den, &final_plan)?;
-                let mut shift_sum = ExtLaurent::zero(gamma.cutoff);
+                let mut shift_sum = ExtLaurent::zero(gamma.cutoff, res_deg);
                 for (lam, k) in shifts {
                     let k_i64 = i64::try_from(*k).unwrap_or(1);
                     let r_i64 = i64::try_from(*r).unwrap_or(2);
@@ -1319,13 +1792,14 @@ pub(crate) fn expand_tower_generators<F: FieldBuffer>(
                 }
                 let (t_prev_of_ti, z_i) =
                     lift_ramified_as_series(*r, *pole_order, &gamma, u_prec_i, &final_plan)?;
+                let mut ccache = ComposeCache::new(t_prev_of_ti, cutoff_i);
                 for g in &mut gens {
-                    *g = compose_series(g, &t_prev_of_ti, cutoff_i, &final_plan)?;
+                    *g = compose_series_cached(g, &mut ccache, &final_plan)?;
                 }
                 let x_i = if shifts.is_empty() {
                     z_i.truncate(cutoff_i)
                 } else {
-                    let s_comp = compose_series(&shift_sum, &t_prev_of_ti, cutoff_i, &final_plan)?;
+                    let s_comp = compose_series_cached(&shift_sum, &mut ccache, &final_plan)?;
                     z_i.truncate(cutoff_i).add(&s_comp, &final_plan)?
                 };
                 gens.push(x_i);
@@ -1343,7 +1817,7 @@ pub(crate) fn expand_tower_generators<F: FieldBuffer>(
                 },
             ) => {
                 let mut rhs_z = eval_rat_series(&gens[i - 1], rhs_num, rhs_den, &final_plan)?;
-                let mut shift_sum = ExtLaurent::zero(rhs_z.cutoff);
+                let mut shift_sum = ExtLaurent::zero(rhs_z.cutoff, res_deg);
                 for (lam, k) in shifts {
                     let k_i64 = i64::try_from(*k).unwrap_or(1);
                     let r_i64 = i64::try_from(*r).unwrap_or(2);
@@ -1406,9 +1880,10 @@ pub(crate) fn expand_tower_generators<F: FieldBuffer>(
                     u_cutoff,
                     &final_plan,
                 )?;
-                let gamma_pb = compose_series(&gamma, &t_sub, cutoff_i + 8, &final_plan)?;
+                let mut ccache = ComposeCache::new(t_sub, cutoff_i + 8);
+                let gamma_pb = compose_series_cached(&gamma, &mut ccache, &final_plan)?;
                 for g in &mut gens {
-                    *g = compose_series(g, &t_sub, cutoff_i, &final_plan)?;
+                    *g = compose_series_cached(g, &mut ccache, &final_plan)?.truncate(cutoff_i);
                 }
                 let x_i = lift_kummer_series(
                     *degree,
@@ -1446,6 +1921,56 @@ pub(crate) fn expand_tower_generators<F: FieldBuffer>(
     Ok((final_plan, gens))
 }
 
+/// Batch-scoped memo for generator powers and base-rational evaluations during
+/// local tower element expansion.
+struct EvalMemo<F: FieldBuffer> {
+    rf_cache: Vec<(RationalFunction<F>, ExtLaurent<F>)>,
+    gen_powers: Vec<Vec<ExtLaurent<F>>>,
+}
+
+impl<F: FieldBuffer> EvalMemo<F> {
+    fn new(gen_count: usize) -> Self {
+        Self {
+            rf_cache: Vec::new(),
+            gen_powers: vec![Vec::new(); gen_count],
+        }
+    }
+
+    fn eval_rf(
+        &mut self,
+        gens0: &ExtLaurent<F>,
+        rf: &RationalFunction<F>,
+        base_prime: Option<&Polynomial<F>>,
+        plan: &ModulusPlan<F>,
+    ) -> Result<&ExtLaurent<F>, Error> {
+        if let Some(pos) = self.rf_cache.iter().position(|(k, _)| k == rf) {
+            return Ok(&self.rf_cache[pos].1);
+        }
+        let val = gens0.eval_base_rational_at_locus(rf, base_prime, plan)?;
+        self.rf_cache.push((rf.clone(), val));
+        Ok(&self.rf_cache.last().expect("just pushed").1)
+    }
+
+    fn gen_power(
+        &mut self,
+        idx: usize,
+        exp: usize,
+        gens: &[ExtLaurent<F>],
+        plan: &ModulusPlan<F>,
+    ) -> Result<&ExtLaurent<F>, Error> {
+        debug_assert!(exp >= 1);
+        let cache = &mut self.gen_powers[idx];
+        if cache.is_empty() {
+            cache.push(gens[idx + 1].clone());
+        }
+        while cache.len() < exp {
+            let next = cache.last().expect("nonempty").mul(&gens[idx + 1], plan)?;
+            cache.push(next);
+        }
+        Ok(&cache[exp - 1])
+    }
+}
+
 /// Evaluate a `TowerElement` on local generator series `gens[0..=height]`
 /// inside `kappa(P)((t))` using locus-aware base rational evaluation.
 pub(crate) fn eval_tower_elem_series<F: FieldBuffer>(
@@ -1454,26 +1979,56 @@ pub(crate) fn eval_tower_elem_series<F: FieldBuffer>(
     base_prime: Option<&Polynomial<F>>,
     plan: &ModulusPlan<F>,
 ) -> Result<ExtLaurent<F>, Error> {
+    let mut memo = EvalMemo::new(gens.len().saturating_sub(1));
+    eval_tower_elem_series_memo(elem, gens, base_prime, plan, &mut memo)
+}
+
+fn eval_tower_elem_series_memo<F: FieldBuffer>(
+    elem: &TowerElement<F>,
+    gens: &[ExtLaurent<F>],
+    base_prime: Option<&Polynomial<F>>,
+    plan: &ModulusPlan<F>,
+    memo: &mut EvalMemo<F>,
+) -> Result<ExtLaurent<F>, Error> {
     let base_cutoff = gens[0].cutoff;
+    let res_deg = gens[0].res_deg;
     if elem.is_zero() {
-        return Ok(ExtLaurent::zero(base_cutoff));
+        return Ok(ExtLaurent::zero(base_cutoff, res_deg));
     }
     let mut acc: Option<ExtLaurent<F>> = None;
     for (exp, rf) in elem.terms() {
-        let mut term = gens[0].eval_base_rational_at_locus(rf, base_prime, plan)?;
+        if rf.is_zero() {
+            continue;
+        }
+        let mut term: Option<ExtLaurent<F>> = None;
+        let const_val = rf.as_constant();
+        if const_val.is_none() {
+            term = Some(memo.eval_rf(&gens[0], rf, base_prime, plan)?.clone());
+        }
         for (idx, &e) in exp.iter().enumerate() {
             if e > 0 {
-                let g_pow = gens[idx + 1].pow_u64(e as u64, term.cutoff, plan)?;
-                term = term.mul(&g_pow, plan)?;
+                let g_pow = memo.gen_power(idx, e, gens, plan)?;
+                term = Some(match term {
+                    None => g_pow.clone(),
+                    Some(prev) => prev.mul(g_pow, plan)?,
+                });
             }
         }
+        let term = match (term, const_val) {
+            (None, Some(c)) => ExtLaurent::base_scalar(c, base_cutoff, plan),
+            (Some(t), Some(c)) => t.scale_base(c),
+            (Some(t), None) => t,
+            (None, None) => unreachable!("non-constant rf sets term"),
+        };
         acc = Some(match acc {
             None => term,
             Some(prev) => prev.add(&term, plan)?,
         });
     }
-    Ok(acc.unwrap_or_else(|| ExtLaurent::zero(base_cutoff)))
+    Ok(acc.unwrap_or_else(|| ExtLaurent::zero(base_cutoff, res_deg)))
 }
+
+type GenExpansionCache<F> = Vec<(usize, PlaceKey, usize, ModulusPlan<F>, Vec<ExtLaurent<F>>)>;
 
 /// Expand generators ONCE at `place` with exact pole-order precision sizing so
 /// that EVERY element in `elems` evaluates cleanly to at least `desired_cutoff`
@@ -1483,6 +2038,16 @@ pub(crate) fn eval_tower_elems_at_place<F: FieldBuffer>(
     place: &Place<F>,
     elems: &[TowerElement<F>],
     desired_cutoff: i64,
+) -> Result<(ModulusPlan<F>, Vec<ExtLaurent<F>>), Error> {
+    eval_tower_elems_at_place_inner(steps, place, elems, desired_cutoff, None)
+}
+
+fn eval_tower_elems_at_place_inner<F: FieldBuffer>(
+    steps: &[CompiledTowerStep<F>],
+    place: &Place<F>,
+    elems: &[TowerElement<F>],
+    desired_cutoff: i64,
+    gen_cache: Option<&mut GenExpansionCache<F>>,
 ) -> Result<(ModulusPlan<F>, Vec<ExtLaurent<F>>), Error> {
     let PlaceBranch::Tower {
         level,
@@ -1541,17 +2106,45 @@ pub(crate) fn eval_tower_elems_at_place<F: FieldBuffer>(
         .saturating_add(max_pole)
         .saturating_add(e_cum)
         .saturating_add(12);
-    let (plan, gens) = expand_tower_generators(steps, place, target_prec)?;
+
+    let (owned_plan, owned_gens);
+    let (plan, gens): (&ModulusPlan<F>, &[ExtLaurent<F>]) = if let Some(cache) = gen_cache {
+        if let Some(pos) = cache
+            .iter()
+            .position(|(lvl, key, _, _, _)| *lvl == level && key == place.key())
+        {
+            if cache[pos].2 < target_prec {
+                let (p, g) = expand_tower_generators(steps, place, target_prec)?;
+                cache[pos].2 = target_prec;
+                cache[pos].3 = p;
+                cache[pos].4 = g;
+            }
+            (&cache[pos].3, &cache[pos].4)
+        } else {
+            let (p, g) = expand_tower_generators(steps, place, target_prec)?;
+            cache.push((level, place.key().clone(), target_prec, p, g));
+            let last = cache.last().expect("just pushed");
+            (&last.3, &last.4)
+        }
+    } else {
+        let (p, g) = expand_tower_generators(steps, place, target_prec)?;
+        owned_plan = p;
+        owned_gens = g;
+        (&owned_plan, &owned_gens)
+    };
+
+    let mut memo = EvalMemo::new(gens.len().saturating_sub(1));
     let mut out = try_reserve_vec(elems.len(), "tower elem series batch")?;
     for elem in elems {
-        out.push(eval_tower_elem_series(
+        out.push(eval_tower_elem_series_memo(
             elem,
-            &gens,
+            gens,
             base_prime.as_ref(),
-            &plan,
+            plan,
+            &mut memo,
         )?);
     }
-    Ok((plan, out))
+    Ok((plan.clone(), out))
 }
 
 fn eval_rat_series<F: FieldBuffer>(
@@ -1561,7 +2154,7 @@ fn eval_rat_series<F: FieldBuffer>(
     plan: &ModulusPlan<F>,
 ) -> Result<ExtLaurent<F>, Error> {
     if num.is_zero() {
-        return Ok(ExtLaurent::zero(x.cutoff));
+        return Ok(ExtLaurent::zero(x.cutoff, x.res_deg));
     }
     if x.valuation().is_some_and(|v| v < 0) {
         // Rewrite num(x) / den(x) in terms of u = 1/x (which has positive
@@ -1598,10 +2191,11 @@ fn lift_gs96_inf_param<F: FieldBuffer>(
     prec: usize,
     plan: &ModulusPlan<F>,
 ) -> Result<ExtLaurent<F>, Error> {
+    let res_deg = plan.modulus().degree().unwrap_or(1).max(1);
     let cutoff = i64::try_from(prec.max(r + 4)).unwrap_or(16);
-    let t_r = ExtLaurent::t_power(i64::try_from(r).unwrap_or(2), cutoff)?;
-    let one = ExtLaurent::base_scalar(Elem::<F>::ONE, cutoff, plan)?;
-    let t_rm1 = ExtLaurent::t_power(i64::try_from(r - 1).unwrap_or(1), cutoff)?;
+    let t_r = ExtLaurent::t_power(i64::try_from(r).unwrap_or(2), cutoff, res_deg);
+    let one = ExtLaurent::base_scalar(Elem::<F>::ONE, cutoff, plan);
+    let t_rm1 = ExtLaurent::t_power(i64::try_from(r - 1).unwrap_or(1), cutoff, res_deg);
     let denom = one.add(&t_rm1, plan)?;
     let rhs = t_r.div(&denom, plan)?;
 
@@ -1648,6 +2242,7 @@ fn lift_ramified_as_series<F: FieldBuffer>(
     prec: usize,
     plan: &ModulusPlan<F>,
 ) -> Result<(ExtLaurent<F>, ExtLaurent<F>), Error> {
+    let res_deg = plan.modulus().degree().unwrap_or(1).max(1);
     let rm = i64::try_from(r * pole_order).unwrap_or(2);
     let cutoff = i64::try_from(prec.max(r * pole_order + 4)).unwrap_or(16);
     let work_c = cutoff + rm + 4;
@@ -1662,7 +2257,7 @@ fn lift_ramified_as_series<F: FieldBuffer>(
     let inv_target = target.inv(plan)?;
     let d_inv_gamma = inv_gamma.formal_derivative(plan)?;
 
-    let mut u = ExtLaurent::t_power(i64::try_from(r).unwrap_or(2), cutoff)?;
+    let mut u = ExtLaurent::t_power(i64::try_from(r).unwrap_or(2), cutoff, res_deg);
     let mut cur = 1_usize;
     let target_shift_prec = prec + r * pole_order + 2;
     while cur < target_shift_prec {
@@ -1690,14 +2285,15 @@ fn lift_kummer_series<F: FieldBuffer>(
     prec: usize,
     plan: &ModulusPlan<F>,
 ) -> Result<ExtLaurent<F>, Error> {
+    let res_deg = plan.modulus().degree().unwrap_or(1).max(1);
     let cutoff = i64::try_from(prec).unwrap_or(16).min(gamma_pb.cutoff);
     let n_elem = elem_from_usize::<F>(n);
     if n_elem.is_zero() {
         return Err(Error::Inseparable);
     }
-    let n_ser = ExtLaurent::base_scalar(n_elem, cutoff + 4, plan)?;
+    let n_ser = ExtLaurent::base_scalar(n_elem, cutoff + 4, plan);
     let mut x = ExtLaurent::constant(lead_unit, cutoff + 4, plan)?
-        .mul(&ExtLaurent::t_power(val_x, cutoff + 4)?, plan)?;
+        .mul(&ExtLaurent::t_power(val_x, cutoff + 4, res_deg), plan)?;
     let mut cur = 1_usize;
     while cur < prec + 2 {
         // x_{k+1} = x_k - (x_k^n - gamma) / (n * x_k^{n-1})
@@ -1727,15 +2323,15 @@ fn lift_general_unramified<F: FieldBuffer>(
     let mut x = ExtLaurent::constant(root, cutoff, plan)?;
     let mut cur = 1_usize;
     while cur < prec {
-        let mut f_val = ExtLaurent::base_scalar(Elem::<F>::ONE, cutoff, plan)?;
-        let mut df_val = ExtLaurent::base_scalar(elem_from_usize::<F>(n), cutoff, plan)?;
+        let mut f_val = ExtLaurent::base_scalar(Elem::<F>::ONE, cutoff, plan);
+        let mut df_val = ExtLaurent::base_scalar(elem_from_usize::<F>(n), cutoff, plan);
         for j in (0..n).rev() {
             f_val = f_val.mul(&x, plan)?.add(&c_series[j], plan)?;
             if j > 0 {
                 df_val = df_val.mul(&x, plan)?;
                 let jf = elem_from_usize::<F>(j);
                 if !jf.is_zero() {
-                    let scale = ExtLaurent::base_scalar(jf, cutoff, plan)?;
+                    let scale = ExtLaurent::base_scalar(jf, cutoff, plan);
                     let term = scale.mul(&c_series[j], plan)?;
                     df_val = df_val.add(&term, plan)?;
                 }
@@ -1751,6 +2347,116 @@ fn lift_general_unramified<F: FieldBuffer>(
     Ok(x.truncate(cutoff))
 }
 
+/// Reusable power cache for composing multiple series with the same `u(t)`.
+struct ComposeCache<F: FieldBuffer> {
+    u: ExtLaurent<F>,
+    u_inv: Option<ExtLaurent<F>>,
+    out_cutoff: i64,
+    pos_pows: Vec<ExtLaurent<F>>,
+    neg_pows: Vec<ExtLaurent<F>>,
+}
+
+impl<F: FieldBuffer> ComposeCache<F> {
+    fn new(u: ExtLaurent<F>, out_cutoff: i64) -> Self {
+        Self {
+            u,
+            u_inv: None,
+            out_cutoff,
+            pos_pows: Vec::new(),
+            neg_pows: Vec::new(),
+        }
+    }
+
+    fn pos_pow(&mut self, k: usize, plan: &ModulusPlan<F>) -> Result<&ExtLaurent<F>, Error> {
+        let work_c = self.out_cutoff + 4;
+        if self.pos_pows.is_empty() {
+            self.pos_pows.push(self.u.truncate(work_c));
+        }
+        while self.pos_pows.len() < k {
+            let next = self
+                .pos_pows
+                .last()
+                .expect("nonempty")
+                .mul(&self.u, plan)?
+                .truncate(work_c);
+            self.pos_pows.push(next);
+        }
+        Ok(&self.pos_pows[k - 1])
+    }
+
+    fn neg_pow(&mut self, k: usize, plan: &ModulusPlan<F>) -> Result<&ExtLaurent<F>, Error> {
+        let work_c = self.out_cutoff + 4;
+        if self.u_inv.is_none() {
+            self.u_inv = Some(self.u.inv(plan)?);
+        }
+        let u_inv = self.u_inv.as_ref().expect("just computed");
+        if self.neg_pows.is_empty() {
+            self.neg_pows.push(u_inv.truncate(work_c));
+        }
+        while self.neg_pows.len() < k {
+            let next = self
+                .neg_pows
+                .last()
+                .expect("nonempty")
+                .mul(u_inv, plan)?
+                .truncate(work_c);
+            self.neg_pows.push(next);
+        }
+        Ok(&self.neg_pows[k - 1])
+    }
+}
+
+/// Compose Laurent series `f(u(t))` where `v(u) > 0`, sharing powers of `u`
+/// and `u^{-1}` across calls via `cache`.
+fn compose_series_cached<F: FieldBuffer>(
+    f: &ExtLaurent<F>,
+    cache: &mut ComposeCache<F>,
+    plan: &ModulusPlan<F>,
+) -> Result<ExtLaurent<F>, Error> {
+    let out_cutoff = cache.out_cutoff;
+    let d = f.res_deg;
+    if f.is_zero_to_cutoff() {
+        return Ok(ExtLaurent::zero(out_cutoff, d));
+    }
+    let vu = cache.u.valuation().ok_or(Error::DivisionByZero)?;
+    debug_assert!(vu > 0, "compose_series requires v(u) > 0");
+    let min_exp = f.val;
+    let start = min_exp.saturating_mul(vu).min(out_cutoff);
+    if start >= out_cutoff {
+        return Ok(ExtLaurent::zero(out_cutoff, d));
+    }
+    let mut acc = ExtLaurent::zero(out_cutoff, d);
+    let terms = f.term_count();
+
+    for idx in 0..terms {
+        let c_slice = &f.data[idx * d..(idx + 1) * d];
+        if is_all_zero(c_slice) {
+            continue;
+        }
+        let k = checked_add_i64(min_exp, i64::try_from(idx).unwrap_or(0), "compose exp")?;
+        if k.saturating_mul(vu) >= out_cutoff {
+            break;
+        }
+        let term = match k.cmp(&0) {
+            core::cmp::Ordering::Equal => {
+                let mut data = vec![Elem::<F>::ZERO; d];
+                data.copy_from_slice(c_slice);
+                ExtLaurent::from_shifted_elems(0, out_cutoff, d, data)
+            }
+            core::cmp::Ordering::Greater => {
+                let pow = cache.pos_pow(usize::try_from(k).expect("k > 0"), plan)?;
+                pow.scale_res(c_slice, plan)?
+            }
+            core::cmp::Ordering::Less => {
+                let pow = cache.neg_pow(usize::try_from(k.unsigned_abs()).expect("fits"), plan)?;
+                pow.scale_res(c_slice, plan)?
+            }
+        };
+        acc = acc.add(&term, plan)?;
+    }
+    Ok(acc.truncate(out_cutoff))
+}
+
 /// Compose Laurent series `f(u(t))` where `v(u) > 0`.
 pub(crate) fn compose_series<F: FieldBuffer>(
     f: &ExtLaurent<F>,
@@ -1759,51 +2465,10 @@ pub(crate) fn compose_series<F: FieldBuffer>(
     plan: &ModulusPlan<F>,
 ) -> Result<ExtLaurent<F>, Error> {
     if f.is_zero_to_cutoff() {
-        return Ok(ExtLaurent::zero(out_cutoff));
+        return Ok(ExtLaurent::zero(out_cutoff, f.res_deg));
     }
-    let vu = u.valuation().ok_or(Error::DivisionByZero)?;
-    debug_assert!(vu > 0, "compose_series requires v(u) > 0");
-    let min_exp = f.val;
-    // Upper bound on exponents k in f that can contribute below out_cutoff:
-    // k * vu < out_cutoff.
-    let mut acc = ExtLaurent::zero(out_cutoff);
-    let u_inv = if min_exp < 0 {
-        Some(u.inv(plan)?)
-    } else {
-        None
-    };
-    let mut u_pos_pow = ExtLaurent::base_scalar(Elem::<F>::ONE, out_cutoff + 4, plan)?;
-    let mut last_pos = 0_i64;
-
-    for (idx, c) in f.coeffs.iter().enumerate() {
-        if c.is_zero() {
-            continue;
-        }
-        let k = checked_add_i64(min_exp, i64::try_from(idx).unwrap_or(0), "compose exp")?;
-        if k.saturating_mul(vu) >= out_cutoff {
-            break;
-        }
-        let pow = match k.cmp(&0) {
-            core::cmp::Ordering::Equal => {
-                ExtLaurent::base_scalar(Elem::<F>::ONE, out_cutoff + 4, plan)?
-            }
-            core::cmp::Ordering::Greater => {
-                while last_pos < k {
-                    u_pos_pow = u_pos_pow.mul(u, plan)?.truncate(out_cutoff + 4);
-                    last_pos += 1;
-                }
-                u_pos_pow.clone()
-            }
-            core::cmp::Ordering::Less => u_inv
-                .as_ref()
-                .expect("u_inv computed for negative min_exp")
-                .pow_u64(k.unsigned_abs(), out_cutoff + 4, plan)?,
-        };
-        let c_ser = ExtLaurent::constant(c, pow.cutoff, plan)?;
-        let term = c_ser.mul(&pow, plan)?;
-        acc = acc.add(&term, plan)?;
-    }
-    Ok(acc.truncate(out_cutoff))
+    let mut cache = ComposeCache::new(u.clone(), out_cutoff);
+    compose_series_cached(f, &mut cache, plan)
 }
 
 /// Lift `x(t)` solving `p(x(t)) = t` with `x(0) = theta` in `kappa = Fq[T]/(h)`
@@ -1814,9 +2479,10 @@ fn lift_higher_deg_base_x<F: FieldBuffer>(
     prec: usize,
     plan: &ModulusPlan<F>,
 ) -> Result<ExtLaurent<F>, Error> {
+    let res_deg = plan.modulus().degree().unwrap_or(1).max(1);
     let cutoff = i64::try_from(prec.max(2)).unwrap_or(8);
     let dp = p.formal_derivative()?;
-    let t_ser = ExtLaurent::t_power(1, cutoff)?;
+    let t_ser = ExtLaurent::t_power(1, cutoff, res_deg);
     let mut x = ExtLaurent::constant(theta, cutoff, plan)?;
     let mut cur = 1_usize;
     while cur < prec {
@@ -1990,15 +2656,16 @@ pub(crate) fn split_tower_fibre<F: FieldBuffer>(
     let work_prec = (max_step_deg + max_r * 4 + 24).max(36);
     let work_cutoff = i64::try_from(work_prec).unwrap_or(36);
     let init_plan = new_modulus_plan(&init_mod, "invalid initial modulus")?;
+    let init_res_deg = init_plan.modulus().degree().unwrap_or(1).max(1);
     let (init_x0, init_base_root) = match base_prime {
-        None => (ExtLaurent::t_power(-1, work_cutoff)?, None),
+        None => (ExtLaurent::t_power(-1, work_cutoff, init_res_deg), None),
         Some(p) if p.degree() == Some(1) => {
             let alpha = p.coefficient(0).neg();
             (
                 ExtLaurent::from_shifted(
                     0,
                     work_cutoff,
-                    vec![Polynomial::constant(alpha)?, Polynomial::one()?],
+                    &[Polynomial::constant(alpha)?, Polynomial::one()?],
                     &init_plan,
                 )?,
                 None,
@@ -2137,9 +2804,10 @@ pub(crate) fn split_tower_fibre<F: FieldBuffer>(
                     } else {
                         // v_gamma < 0: run Stichtenoth Artin-Schreier pole reduction using
                         // exact monomials (zero cutoff loss across arbitrarily deep shifts!).
+                        let cur_res_deg = cur_plan.modulus().degree().unwrap_or(1).max(1);
                         let mut cur_gamma = gamma.clone();
                         let mut shifts: Vec<(Polynomial<F>, usize)> = Vec::new();
-                        let mut shift_sum = ExtLaurent::zero(cur_gamma.cutoff);
+                        let mut shift_sum = ExtLaurent::zero(cur_gamma.cutoff, cur_res_deg);
                         while let Some(vg) = cur_gamma.valuation()
                             && vg < 0
                         {
@@ -2199,9 +2867,11 @@ pub(crate) fn split_tower_fibre<F: FieldBuffer>(
                                     work_prec,
                                     &new_plan,
                                 )?;
+                                let new_res_deg = new_plan.modulus().degree().unwrap_or(1).max(1);
                                 let mut mapped_shifts =
                                     try_reserve_vec(shifts.len(), "mapped conditioned shifts")?;
-                                let mut mapped_shift_sum = ExtLaurent::zero(z_l.cutoff);
+                                let mut mapped_shift_sum =
+                                    ExtLaurent::zero(z_l.cutoff, new_res_deg);
                                 for (lam, k) in &shifts {
                                     let ml = apply_residue_embedding(lam, &embed_t, &new_plan)?;
                                     let term = ExtLaurent::monomial(
@@ -2297,28 +2967,20 @@ pub(crate) fn split_tower_fibre<F: FieldBuffer>(
                                 + 4;
                             let (t_prev_of_ti, z_l) = if is_gs96_inf {
                                 let u = lift_gs96_inf_param(*r, u_prec, &cur_plan)?;
-                                (u, ExtLaurent::t_power(-1, work_cutoff)?)
+                                (u, ExtLaurent::t_power(-1, work_cutoff, cur_res_deg))
                             } else {
                                 lift_ramified_as_series(*r, m, &cur_gamma, u_prec, &cur_plan)?
                             };
+                            let mut ccache = ComposeCache::new(t_prev_of_ti, work_cutoff);
                             let mut next_gens = Vec::with_capacity(lvl + 1);
                             for g in &br.series_gens {
-                                next_gens.push(compose_series(
-                                    g,
-                                    &t_prev_of_ti,
-                                    work_cutoff,
-                                    &cur_plan,
-                                )?);
+                                next_gens.push(compose_series_cached(g, &mut ccache, &cur_plan)?);
                             }
                             let x_l = if shifts.is_empty() {
                                 z_l.truncate(work_cutoff)
                             } else {
-                                let s_comp = compose_series(
-                                    &shift_sum,
-                                    &t_prev_of_ti,
-                                    work_cutoff,
-                                    &cur_plan,
-                                )?;
+                                let s_comp =
+                                    compose_series_cached(&shift_sum, &mut ccache, &cur_plan)?;
                                 z_l.truncate(work_cutoff).add(&s_comp, &cur_plan)?
                             };
                             let val_x_l = x_l.valuation().unwrap_or(-i64::try_from(m).unwrap_or(1));
@@ -2447,24 +3109,23 @@ pub(crate) fn split_tower_fibre<F: FieldBuffer>(
                                 u_cutoff,
                                 &new_plan,
                             )?;
+                            let mut ccache = ComposeCache::new(t_sub, work_cutoff);
                             mapped_gens.clear();
                             for g in &br.series_gens {
                                 let m = g.map_coeffs(&new_plan, |c| {
                                     apply_residue_embedding(c, &embed_t, &new_plan)
                                 })?;
-                                mapped_gens.push(compose_series(
+                                mapped_gens.push(compose_series_cached(
                                     &m,
-                                    &t_sub,
-                                    work_cutoff,
+                                    &mut ccache,
                                     &new_plan,
                                 )?);
                             }
-                            let comp_gamma = compose_series(
+                            let comp_gamma = compose_series_cached(
                                 &gamma.map_coeffs(&new_plan, |c| {
                                     apply_residue_embedding(c, &embed_t, &new_plan)
                                 })?,
-                                &t_sub,
-                                work_cutoff,
+                                &mut ccache,
                                 &new_plan,
                             )?;
                             let k_pow = (b * v - 1) / i64::try_from(e_rel).unwrap_or(2);
@@ -2827,6 +3488,59 @@ pub(crate) fn compute_tower_genera<F: FieldBuffer>(
     Ok((genera, base_primes))
 }
 
+/// Shared memo across recursive levels of a single `relative_tower_riemann_roch`
+/// call: caches split fibres, trace-dual bases, and local generator expansions.
+type FibreCache<F> = Vec<(usize, Option<Polynomial<F>>, Vec<Place<F>>)>;
+
+struct TowerRrMemo<F: FieldBuffer> {
+    fibres: FibreCache<F>,
+    dual_bases: Vec<(usize, Vec<TowerElement<F>>)>,
+    gen_expansions: GenExpansionCache<F>,
+}
+
+impl<F: FieldBuffer> TowerRrMemo<F> {
+    fn new() -> Self {
+        Self {
+            fibres: Vec::new(),
+            dual_bases: Vec::new(),
+            gen_expansions: Vec::new(),
+        }
+    }
+
+    fn fibre(
+        &mut self,
+        steps: &[CompiledTowerStep<F>],
+        lvl: usize,
+        locus: Option<&Polynomial<F>>,
+        limits: Limits,
+    ) -> Result<Vec<Place<F>>, Error> {
+        if let Some(pos) = self
+            .fibres
+            .iter()
+            .position(|(l, p, _)| *l == lvl && p.as_ref() == locus)
+        {
+            return Ok(self.fibres[pos].2.clone());
+        }
+        let dummy_tok = crate::identity::FieldToken::new();
+        let places = split_tower_fibre(steps, lvl, locus, &dummy_tok, limits)?;
+        self.fibres.push((lvl, locus.cloned(), places.clone()));
+        Ok(places)
+    }
+
+    fn dual_basis(
+        &mut self,
+        steps: &[CompiledTowerStep<F>],
+        level: usize,
+    ) -> Result<Vec<TowerElement<F>>, Error> {
+        if let Some(pos) = self.dual_bases.iter().position(|(l, _)| *l == level) {
+            return Ok(self.dual_bases[pos].1.clone());
+        }
+        let dual = step_trace_dual_basis(steps, level)?;
+        self.dual_bases.push((level, dual.clone()));
+        Ok(dual)
+    }
+}
+
 /// Relative trace-dual enclosure Riemann–Roch engine for recursive towers:
 ///
 /// `L_K(G) <= sum_{j=0}^{n-1} x_m^j * L_E(H_j)`,
@@ -2834,13 +3548,32 @@ pub(crate) fn compute_tower_genera<F: FieldBuffer>(
 /// followed by exact local principal-part kernel enforcement in `gfm`,
 /// preflighted against `Limits::max_candidate_dimension` and
 /// `Limits::max_workspace_bytes`.
-#[allow(clippy::too_many_lines)]
 pub(crate) fn relative_tower_riemann_roch<F: FieldBuffer>(
     steps: &[CompiledTowerStep<F>],
     level: usize,
     divisor_terms: &[(Place<F>, i64)],
     ramified_base_primes: &[Polynomial<F>],
     limits: Limits,
+) -> Result<Vec<TowerElement<F>>, Error> {
+    let mut memo = TowerRrMemo::new();
+    relative_tower_riemann_roch_memo(
+        steps,
+        level,
+        divisor_terms,
+        ramified_base_primes,
+        limits,
+        &mut memo,
+    )
+}
+
+#[allow(clippy::too_many_lines)]
+fn relative_tower_riemann_roch_memo<F: FieldBuffer>(
+    steps: &[CompiledTowerStep<F>],
+    level: usize,
+    divisor_terms: &[(Place<F>, i64)],
+    ramified_base_primes: &[Polynomial<F>],
+    limits: Limits,
+    memo: &mut TowerRrMemo<F>,
 ) -> Result<Vec<TowerElement<F>>, Error> {
     if level == 0 {
         // Base case: L_{Fq(x_0)}(G) on P^1!
@@ -2850,7 +3583,7 @@ pub(crate) fn relative_tower_riemann_roch<F: FieldBuffer>(
     let step = &steps[level - 1];
     let n = step.degree;
     let lower = level - 1;
-    let dual_basis = step_trace_dual_basis(steps, level)?;
+    let dual_basis = memo.dual_basis(steps, level)?;
 
     // Collect all base loci on P^1 that could have nonzero G_P, ramification,
     // or poles of b_j^vee:
@@ -2880,20 +3613,23 @@ pub(crate) fn relative_tower_riemann_roch<F: FieldBuffer>(
 
     // Split every relevant base locus at level `lower` and `level`, and compute
     // H_{j, Q} = max_{P | Q} ceil((G_P - v_P(b_j^vee) - d(P | Q)) / e(P | Q))!
-    let dummy_tok_lower = crate::identity::FieldToken::new();
-    let dummy_tok_cur = crate::identity::FieldToken::new();
     let mut h_divisors: Vec<Vec<(Place<F>, i64)>> = vec![Vec::new(); n];
     let mut active_upper_places: Vec<Place<F>> = Vec::new();
 
     for locus in &base_loci {
-        let lower_places =
-            split_tower_fibre(steps, lower, locus.as_ref(), &dummy_tok_lower, limits)?;
-        let upper_places = split_tower_fibre(steps, level, locus.as_ref(), &dummy_tok_cur, limits)?;
+        let lower_places = memo.fibre(steps, lower, locus.as_ref(), limits)?;
+        let upper_places = memo.fibre(steps, level, locus.as_ref(), limits)?;
 
         // Expand generators at each upper place with exact pole-order sizing to value b_j^vee!
         let mut upper_b_vals: Vec<Vec<i64>> = Vec::with_capacity(upper_places.len());
         for up in &upper_places {
-            let (_plan, b_series) = eval_tower_elems_at_place(steps, up, &dual_basis, 4)?;
+            let (_plan, b_series) = eval_tower_elems_at_place_inner(
+                steps,
+                up,
+                &dual_basis,
+                4,
+                Some(&mut memo.gen_expansions),
+            )?;
             let mut bvals = Vec::with_capacity(n);
             for s in &b_series {
                 bvals.push(s.valuation().unwrap_or(0));
@@ -2939,8 +3675,14 @@ pub(crate) fn relative_tower_riemann_roch<F: FieldBuffer>(
     let mut candidate_funcs: Vec<TowerElement<F>> = Vec::new();
     let mut total_cand = 0_usize;
     for (j, h_j) in h_divisors.iter().enumerate() {
-        let lower_basis =
-            relative_tower_riemann_roch(steps, lower, h_j, ramified_base_primes, limits)?;
+        let lower_basis = relative_tower_riemann_roch_memo(
+            steps,
+            lower,
+            h_j,
+            ramified_base_primes,
+            limits,
+            memo,
+        )?;
         total_cand = checked_add(total_cand, lower_basis.len(), "candidate space dimension")?;
         limits.check_candidate_dimension(total_cand)?;
         let mut exp_j = vec![0_usize; level];
@@ -2973,8 +3715,13 @@ pub(crate) fn relative_tower_riemann_roch<F: FieldBuffer>(
 
         // Expand all candidate functions at `up` with exact pole-order sizing so
         // every principal part below `min_allowed_exp` is exact and zero-risk.
-        let (_plan, series_list) =
-            eval_tower_elems_at_place(steps, up, &candidate_funcs, min_allowed_exp + 2)?;
+        let (_plan, series_list) = eval_tower_elems_at_place_inner(
+            steps,
+            up,
+            &candidate_funcs,
+            min_allowed_exp + 2,
+            Some(&mut memo.gen_expansions),
+        )?;
         let mut min_val = min_allowed_exp;
         for s in &series_list {
             if let Some(v) = s.valuation()
@@ -2994,7 +3741,7 @@ pub(crate) fn relative_tower_riemann_roch<F: FieldBuffer>(
                 let mut row = vec![Elem::<F>::ZERO; c_dim];
                 let mut any_nz = false;
                 for (col, ser) in series_list.iter().enumerate() {
-                    let c = ser.coeff(exp).coefficient(r);
+                    let c = ser.coeff_elem(exp, r);
                     if !c.is_zero() {
                         row[col] = c;
                         any_nz = true;
@@ -3506,4 +4253,340 @@ fn mod_inv_i64(a: i64, m: i64) -> i64 {
         }
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use fgf::prime::Residue;
+    use fgf::{Elem, FieldElem, FiniteField, binary};
+    use poly_ring::poly::Polynomial;
+
+    use super::*;
+
+    type Gf4 = FiniteField<2, 2, binary::Polynomial<0b111>>;
+    type Fp5 = FiniteField<5, 1, Residue>;
+
+    #[allow(clippy::too_many_lines, clippy::many_single_char_names)]
+    fn exercise_ext_laurent_for_modulus<F: FieldBuffer>(modulus: &Polynomial<F>) {
+        let d = modulus.degree().expect("positive degree");
+        let plan = ModulusPlan::new(modulus).expect("modulus plan");
+        let one_e = Elem::<F>::ONE;
+        let zero_p = Polynomial::<F>::zero();
+        let one_p = Polynomial::<F>::one().expect("1");
+
+        // Constant, base_scalar, t_power, monomial, zero edge paths.
+        assert!(ExtLaurent::<F>::zero(4, d).is_zero_to_cutoff());
+        assert!(
+            ExtLaurent::constant(&one_p, 0, &plan)
+                .expect("cut 0")
+                .is_zero_to_cutoff()
+        );
+        assert!(
+            ExtLaurent::constant(&zero_p, 4, &plan)
+                .expect("zero")
+                .is_zero_to_cutoff()
+        );
+        assert!(ExtLaurent::<F>::base_scalar(Elem::<F>::ZERO, 4, &plan).is_zero_to_cutoff());
+        assert!(ExtLaurent::<F>::t_power(5, 4, d).is_zero_to_cutoff());
+        assert!(
+            ExtLaurent::monomial(&one_p, 5, 4, &plan)
+                .expect("mono past")
+                .is_zero_to_cutoff()
+        );
+        assert!(
+            ExtLaurent::monomial(&zero_p, 0, 4, &plan)
+                .expect("mono 0")
+                .is_zero_to_cutoff()
+        );
+
+        let a_const = if d > 1 {
+            Polynomial::from_coefficients(&[one_e, one_e]).expect("1+T")
+        } else {
+            one_p.clone()
+        };
+        let b_const = if d > 1 {
+            let mut cs = vec![Elem::<F>::ZERO; d];
+            cs[0] = one_e;
+            cs[d - 1] = one_e;
+            Polynomial::from_coefficients(&cs).expect("1+T^{d-1}")
+        } else {
+            one_e
+                .add(one_e)
+                .pipe(|c| if c.is_zero() { one_e } else { c })
+                .pipe(|c| Polynomial::constant(c).expect("c"))
+        };
+        let t = ExtLaurent::<F>::t_power(1, 8, d);
+        let a = ExtLaurent::constant(&a_const, 8, &plan)
+            .expect("a")
+            .add(&t, &plan)
+            .expect("a+t");
+        let b = ExtLaurent::constant(&b_const, 8, &plan)
+            .expect("b")
+            .add(&t.scale_base(one_e), &plan)
+            .expect("b+t");
+
+        // mul, inv, div, add, sub, neg, truncate.
+        assert!(matches!(
+            ExtLaurent::zero(4, d).inv(&plan),
+            Err(Error::DivisionByZero)
+        ));
+        let a_inv = a.inv(&plan).expect("a_inv");
+        let id = a.mul(&a_inv, &plan).expect("a * a_inv");
+        assert_eq!(id.valuation(), Some(0));
+        assert_eq!(id.coeff(0), one_p);
+        for k in 1..6 {
+            assert!(id.coeff(k).is_zero(), "non-identity term at {k}");
+        }
+        let ab = a.mul(&b, &plan).expect("a*b");
+        let back = ab.div(&b, &plan).expect("(a*b)/b");
+        for k in 0..6 {
+            assert_eq!(back.coeff(k), a.coeff(k));
+        }
+        assert!(a.sub(&a, &plan).expect("a-a").is_zero_to_cutoff());
+        assert!(a.add(&a.neg(), &plan).expect("a+(-a)").is_zero_to_cutoff());
+        assert!(a.truncate(0).is_zero_to_cutoff());
+        assert_eq!(a.truncate(12).cutoff, 8);
+        assert_eq!(a.truncate(4).cutoff, 4);
+
+        // scale_res and scale_base.
+        let mut s_vec = vec![Elem::<F>::ZERO; d];
+        s_vec[0] = one_e;
+        if d > 1 {
+            s_vec[1] = one_e;
+        }
+        let scaled_r = a.scale_res(&s_vec, &plan).expect("scale_res");
+        let s_ser = ExtLaurent::constant(&a_const, 8, &plan).expect("s_ser");
+        let prod_r = a.mul(&s_ser, &plan).expect("mul s_ser");
+        for k in 0..6 {
+            assert_eq!(scaled_r.coeff(k), prod_r.coeff(k));
+        }
+        assert!(
+            a.scale_res(&vec![Elem::<F>::ZERO; d], &plan)
+                .expect("scale 0")
+                .is_zero_to_cutoff()
+        );
+        assert!(a.scale_base(Elem::<F>::ZERO).is_zero_to_cutoff());
+        assert_eq!(a.scale_base(one_e).coeff(0), a.coeff(0));
+
+        // eval_base_poly and add_base_scalar_at_zero (including val > 0 gap).
+        let base_poly =
+            Polynomial::from_coefficients(&[one_e, Elem::<F>::ZERO, one_e]).expect("1+x^2");
+        let ev = t.eval_base_poly(&base_poly, &plan).expect("eval");
+        assert_eq!(ev.coeff(0), one_p);
+        assert_eq!(ev.coeff(2), one_p);
+        assert!(ev.coeff(1).is_zero());
+
+        // substitute_power & formal_derivative.
+        let sub = a.substitute_power(2, &plan).expect("t->t^2");
+        assert_eq!(sub.coeff(0), a.coeff(0));
+        assert!(sub.coeff(1).is_zero());
+        assert_eq!(sub.coeff(2), a.coeff(1));
+        assert_eq!(t.formal_derivative(&plan).expect("dt").coeff(0), one_p);
+
+        // compose_series with both negative and positive exponents.
+        let f_neg = ExtLaurent::monomial(&a_const, -1, 5, &plan)
+            .expect("a*t^-1")
+            .add(&ExtLaurent::constant(&b_const, 5, &plan).expect("b"), &plan)
+            .expect("+b")
+            .add(
+                &ExtLaurent::monomial(&one_p, 2, 5, &plan).expect("t^2"),
+                &plan,
+            )
+            .expect("+t^2");
+        let u = ExtLaurent::<F>::t_power(1, 10, d)
+            .add(&ExtLaurent::<F>::t_power(2, 10, d), &plan)
+            .expect("t+t^2");
+        let comp = compose_series(&f_neg, &u, 4, &plan).expect("compose");
+        let direct = ExtLaurent::constant(&a_const, 10, &plan)
+            .expect("a")
+            .div(&u, &plan)
+            .expect("a/u")
+            .add(
+                &ExtLaurent::constant(&b_const, 10, &plan).expect("b"),
+                &plan,
+            )
+            .expect("+b")
+            .add(&u.mul(&u, &plan).expect("u^2"), &plan)
+            .expect("+u^2");
+        for k in -1..4 {
+            assert_eq!(comp.coeff(k), direct.coeff(k), "compose mismatch at {k}");
+        }
+
+        // Zero, empty-window, sparse-hole, and pow_u64(0) edge paths.
+        let zero_s = ExtLaurent::<F>::zero(6, d);
+        assert_eq!(zero_s.add(&a, &plan).expect("0+a").coeff(0), a.coeff(0));
+        assert_eq!(a.add(&zero_s, &plan).expect("a+0").coeff(0), a.coeff(0));
+        assert_eq!(
+            zero_s.sub(&a, &plan).expect("0-a").coeff(0),
+            a.neg().coeff(0)
+        );
+        assert_eq!(a.sub(&zero_s, &plan).expect("a-0").coeff(0), a.coeff(0));
+        assert!(a.mul(&zero_s, &plan).expect("a*0").is_zero_to_cutoff());
+        let late = ExtLaurent::<F>::t_power(5, 8, d);
+        assert_eq!(late.mul(&late, &plan).expect("mul").valuation(), Some(10));
+        assert!(
+            zero_s
+                .clone()
+                .add_base_scalar_at_zero(Elem::<F>::ZERO)
+                .expect("0")
+                .is_zero_to_cutoff()
+        );
+        let z_plus_1 = zero_s.clone().add_base_scalar_at_zero(one_e).expect("0+1");
+        assert_eq!(z_plus_1.coeff(0), one_p);
+        let neg_short = ExtLaurent::<F>::t_power(-2, 4, d)
+            .add_base_scalar_at_zero(one_e)
+            .expect("t^-2+1");
+        assert_eq!(neg_short.coeff(0), one_p);
+        assert_eq!(a.pow_u64(0, 4, &plan).expect("pow0").coeff(0), one_p);
+        assert!(
+            zero_s
+                .formal_derivative(&plan)
+                .expect("d0")
+                .is_zero_to_cutoff()
+        );
+        assert!(
+            zero_s
+                .substitute_power(2, &plan)
+                .expect("s0")
+                .is_zero_to_cutoff()
+        );
+        assert!(
+            t.eval_base_poly(&zero_p, &plan)
+                .expect("ep0")
+                .is_zero_to_cutoff()
+        );
+        assert!(
+            t.eval_base_rational_at_locus(&RationalFunction::zero().expect("0"), None, &plan)
+                .expect("er0")
+                .is_zero_to_cutoff()
+        );
+        assert!(
+            compose_series(&zero_s, &u, 4, &plan)
+                .expect("c0")
+                .is_zero_to_cutoff()
+        );
+        assert!(
+            compose_series(&late, &u, 4, &plan)
+                .expect("c_late")
+                .is_zero_to_cutoff()
+        );
+        let sparse = ExtLaurent::constant(&a_const, 8, &plan)
+            .expect("a")
+            .add(&ExtLaurent::<F>::t_power(3, 8, d), &plan)
+            .expect("a+t^3");
+        let sparse_inv = sparse.inv(&plan).expect("sparse inv");
+        assert_eq!(sparse.mul(&sparse_inv, &plan).expect("mul").coeff(0), one_p);
+        let zero_scaled = sparse
+            .sub(&ExtLaurent::constant(&a_const, 8, &plan).expect("a"), &plan)
+            .expect("t^3");
+        let sparse_hole = ExtLaurent::constant(&a_const, 8, &plan)
+            .expect("a")
+            .add(&zero_scaled, &plan)
+            .expect("hole");
+        let mut s_hole_data = sparse_hole.data.clone();
+        s_hole_data[d..2 * d].fill(Elem::<F>::ZERO);
+        let hole_ser = ExtLaurent::from_shifted_elems(0, 8, d, s_hole_data);
+        let _ = hole_ser.scale_res(&s_vec, &plan).expect("scale hole");
+        let _ = hole_ser.mul(&hole_ser, &plan).expect("mul hole");
+        let _ = hole_ser.inv(&plan).expect("inv hole");
+        let _ = eval_tower_elem_series(&TowerElement::zero(0), &[t], None, &plan).expect("tz");
+        let _ = eval_rat_series(&u, &zero_p, &one_p, &plan).expect("ers0");
+        let early_stop = ExtLaurent::<F>::t_power(0, 8, d)
+            .add(&ExtLaurent::<F>::t_power(6, 8, d), &plan)
+            .expect("1+t^6");
+        let _ = compose_series(&early_stop, &u, 4, &plan).expect("break");
+    }
+
+    #[test]
+    fn tower_arith_zero_and_error_edge_paths() {
+        let z0 = TowerElement::<Gf4>::zero(0);
+        let one0 = TowerElement::<Gf4>::one(0).expect("1");
+        assert!(tower_mul(&[], 0, &z0, &one0).expect("0*1").is_zero());
+        assert!(matches!(tower_inv(&[], 0, &z0), Err(Error::DivisionByZero)));
+        assert_eq!(
+            tower_poly_mul(&[], 0, &[], core::slice::from_ref(&one0))
+                .expect("empty")
+                .len(),
+            0
+        );
+        let sub_r = tower_poly_sub(core::slice::from_ref(&one0), &[], 0).expect("sub");
+        assert_eq!(sub_r.len(), 1);
+        let sub_empty = tower_poly_sub(core::slice::from_ref(&z0), core::slice::from_ref(&z0), 0)
+            .expect("sub z");
+        assert_eq!(sub_empty.len(), 0);
+        let (q, rem) =
+            tower_poly_div_rem(&[], 0, &[], core::slice::from_ref(&one0)).expect("divrem");
+        assert!(q.is_empty() && rem.is_empty());
+        let x0 = RationalFunction::<Gf4>::variable().expect("x");
+        let step = CompiledTowerStep {
+            degree: 2,
+            spec: TowerStepSpec::ArtinSchreier {
+                r: 2,
+                rhs_num: x0.numerator().clone(),
+                rhs_den: x0.denominator().clone(),
+                is_gs96: false,
+            },
+            monic_coeffs: vec![TowerElement::zero(0), TowerElement::one(0).expect("1")],
+        };
+        let z1 = TowerElement::<Gf4>::zero(1);
+        assert!(matches!(
+            tower_inv(core::slice::from_ref(&step), 1, &z1),
+            Err(Error::DivisionByZero)
+        ));
+        let bad_x = TowerElement::<Gf4>::generator(1, 1).expect("x1");
+        assert!(matches!(
+            tower_inv(&[step], 1, &bad_x),
+            Err(Error::DivisionByZero)
+        ));
+        assert_eq!(
+            rational_level_rr::<Gf4>(&[], Limits::default())
+                .expect("empty L(0)")
+                .len(),
+            1
+        );
+        assert_eq!(mod_inv_i64(2, 4), 0);
+        let mod1 = Polynomial::<Gf4>::from_coefficients(&[Elem::ZERO, Elem::ONE]).expect("T");
+        let plan1 = ModulusPlan::new(&mod1).expect("plan");
+        assert!(
+            frobenius_p_power_root(&Polynomial::zero(), 2, &plan1)
+                .expect("frob 0")
+                .is_zero()
+        );
+        assert_eq!(
+            frobenius_p_power_root(&Polynomial::one().expect("1"), 1, &plan1).expect("frob 1"),
+            Polynomial::one().expect("1")
+        );
+    }
+
+    trait Pipe: Sized {
+        fn pipe<U>(self, f: impl FnOnce(Self) -> U) -> U {
+            f(self)
+        }
+    }
+    impl<T> Pipe for T {}
+
+    #[test]
+    fn flat_ext_laurent_covers_scalar_small_and_large_residue_degrees() {
+        // res_deg = 1 over GF(4).
+        let mod1 = Polynomial::<Gf4>::from_coefficients(&[Elem::ZERO, Elem::ONE]).expect("T");
+        exercise_ext_laurent_for_modulus(&mod1);
+
+        // res_deg = 3 over Fp5 (2 <= res_deg <= 32).
+        // Find an irreducible monic polynomial of degree 3 over Fp5: T^3 + T + 1.
+        let mod3 =
+            Polynomial::<Fp5>::from_coefficients(&[Elem::ONE, Elem::ONE, Elem::ZERO, Elem::ONE])
+                .expect("T^3+T+1");
+        exercise_ext_laurent_for_modulus(&mod3);
+
+        // res_deg = 33 over Fp5 (> SMALL_RES_DEG_MAX fallback path).
+        // Use a monic modulus of degree 33 that is coprime to 1+T and 1+T^32:
+        // T^{33} - 2 is coprime to 1+T (at T=-1: -1-2 = 2 != 0) and 1+T^32
+        // (if T^32 = -1 then T^{33} = -T = 2 => T = 3, 3^32 = 3^{4*8} = 1 != -1 mod 5).
+        let mut cs33 = vec![Elem::<Fp5>::ZERO; 34];
+        let two = Elem::<Fp5>::ONE.add(Elem::<Fp5>::ONE);
+        cs33[0] = two.neg();
+        cs33[33] = Elem::<Fp5>::ONE;
+        let mod33 = Polynomial::<Fp5>::from_coefficients(&cs33).expect("T^33 - 2");
+        exercise_ext_laurent_for_modulus(&mod33);
+    }
 }

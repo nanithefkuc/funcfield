@@ -160,4 +160,33 @@ fn warmed_evaluation_plan_and_newton_jet_allocate_nothing() {
         p1_allocs, 0,
         "warmed RationalField expansion must allocate zero times"
     );
+
+    // Verify zero-alloc polar negative-cutoff and zero-cutoff expansion on RationalField.
+    let alpha = p1_fin.x_coordinate().expect("alpha");
+    let dx = x.sub(&p1_field.constant(alpha).expect("a")).expect("x-a");
+    let dx4 = dx
+        .mul(&dx)
+        .expect("dx2")
+        .mul(&dx)
+        .expect("dx3")
+        .mul(&dx)
+        .expect("dx4");
+    let f_pole = p1_field.one().expect("1").div(&dx4).expect("1/(x-a)^4");
+    let mut pole_ws = ExpansionWorkspace::<Gf16>::new();
+    let mut pole_out = vec![Elem::<Gf16>::ZERO; 4];
+    f_pole
+        .expand_window_into(&p1_param, -5, -1, &mut pole_ws, &mut pole_out)
+        .expect("warm polar neg cutoff");
+    assert_eq!(pole_out[1], Elem::<Gf16>::ONE);
+    let pole_allocs = measure_allocs(|| {
+        for _ in 0..8 {
+            f_pole
+                .expand_window_into(&p1_param, -5, -1, &mut pole_ws, &mut pole_out)
+                .expect("steady polar neg cutoff");
+        }
+    });
+    assert_eq!(
+        pole_allocs, 0,
+        "warmed negative-cutoff polar Newton expansion must allocate zero times"
+    );
 }

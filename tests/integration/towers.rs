@@ -9,7 +9,7 @@
 
 use fgf::extension::{Components, Extension, ExtensionSpec, Relation};
 use fgf::prime::Residue;
-use fgf::{Elem, FiniteField, binary};
+use fgf::{Elem, FieldElem, FiniteField, binary};
 use funcfield::curves::{garcia_stichtenoth_tame, garcia_stichtenoth_wild};
 use funcfield::divisor::Divisor;
 use funcfield::error::Error;
@@ -296,4 +296,88 @@ fn tower_divisor_pullback_pushforward_and_tame_tower() {
             .expect("tame product Hess");
         assert_eq!(sp_rel.basis(), sp_hess.basis());
     }
+}
+
+#[test]
+fn wild_tower_rr_single_vector_repeated_solves_and_higher_degree_anchor() {
+    let limits = Limits::default();
+    let c = garcia_stichtenoth_wild::<Gf4>(2, limits).expect("GS96 h=2");
+    let ff = c.field();
+    let p_inf = c.distinguished_pole().expect("P_inf").as_place().clone();
+
+    // 1-vector L(0) canonicalization and non-membership check.
+    let l0 = ff
+        .riemann_roch_space(&Divisor::from_place(p_inf.clone(), 0), limits)
+        .expect("L(0)");
+    assert_eq!(l0.dimension(), 1);
+    let one = ff.one().expect("1");
+    assert_eq!(
+        l0.coordinates_of(&one)
+            .expect("ok")
+            .expect("1 in L(0)")
+            .as_slice(),
+        &[Elem::<Gf4>::ONE]
+    );
+    let x2 = ff.as_tower().expect("tower").generator(2).expect("x_2");
+    assert_eq!(l0.coordinates_of(&x2).expect("ok"), None);
+
+    // Multi-level L(8 P_inf): verify repeated coordinates_of and linear combination round-trip.
+    let l8 = ff
+        .riemann_roch_space(&Divisor::from_place(p_inf, 8), limits)
+        .expect("L(8 P_inf)");
+    assert_eq!(l8.dimension(), 6);
+    let mut combo = ff.zero().expect("0");
+    let mut expected = Vec::with_capacity(l8.dimension());
+    for (i, b) in l8.basis().iter().enumerate() {
+        let sc = Elem::<Gf4>::from_index((i % 3 + 1) as u128).expect("sc");
+        expected.push(sc);
+        combo = combo.add(&b.scale(sc)).expect("add");
+        let back = l8.coordinates_of(b).expect("ok").expect("basis in L(8)");
+        assert_eq!(back.as_slice()[i], Elem::<Gf4>::ONE);
+    }
+    assert_eq!(
+        l8.coordinates_of(&combo)
+            .expect("ok")
+            .expect("combo in L(8)")
+            .as_slice(),
+        expected.as_slice()
+    );
+
+    // Higher-degree base prime place over GF(4) exercises res_deg > 1 in flat ExtLaurent.
+    let alpha = Elem::<Gf4>::from_index(2).expect("alpha");
+    let quad = Polynomial::<Gf4>::from_coefficients(&[alpha, Elem::ONE, Elem::ONE]).expect("quad");
+    let fibre = ff.places_over(&quad, limits).expect("quad fibre");
+    let p_deg2 = fibre[0].clone();
+    assert!(p_deg2.degree() >= 2);
+    let div_d2 = Divisor::from_place(p_deg2, 2);
+    let sp_d2 = ff.riemann_roch_space(&div_d2, limits).expect("L(2 P_deg2)");
+    assert!(sp_d2.dimension() >= 1);
+    for b in sp_d2.basis() {
+        let c_back = sp_d2.coordinates_of(b).expect("ok").expect("member");
+        assert_eq!(sp_d2.reconstruct(&c_back).expect("recon"), *b);
+    }
+
+    // Extra coverage for Tower Debug, div, neg, as_constant, and zero/high-cutoff expansions.
+    assert!(format!("{ff:?}").contains("Tower"));
+    assert_eq!(ff.extension_degree(), 4);
+    assert_eq!(one.as_constant(), Some(Elem::<Gf4>::ONE));
+    let neg_x2 = x2.neg();
+    assert_eq!(x2.div(&x2).expect("x2/x2"), one);
+    assert_eq!(x2.add(&neg_x2).expect("0"), ff.zero().expect("0"));
+    let p_inf_rat = c.distinguished_pole().expect("P_inf").clone();
+    let p_inf_param = ff.canonical_parameter(&p_inf_rat).expect("param");
+    assert_eq!(
+        ff.zero()
+            .expect("0")
+            .expand(&p_inf_param, 2)
+            .expect("zero jet")
+            .valuation(),
+        None
+    );
+    assert!(
+        one.expand(&p_inf_param, 0)
+            .expect("cut 0")
+            .is_zero_to_cutoff()
+    );
+    let _ = one.expand(&p_inf_param, 4).expect("cut 4");
 }
